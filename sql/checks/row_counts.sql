@@ -1,5 +1,6 @@
 -- Check: number of rows in every Triage table, grouped by kind.
-select 'master'      as kind, 'suppliers'          as table_name, count(*) as row_count from suppliers
+select 'config'      as kind, 'settings'           as table_name, count(*) as row_count from settings
+union all select 'master',      'suppliers',          count(*) from suppliers
 union all select 'master',      'items',              count(*) from items
 union all select 'master',      'item_packages',      count(*) from item_packages
 union all select 'master',      'uom_conversions',    count(*) from uom_conversions

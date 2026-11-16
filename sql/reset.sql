@@ -4,5 +4,5 @@ drop table if exists
     exception_actions, exceptions, match_results, integration_errors, integration_log,
     invoice_lines, invoices, receipt_lines, receipts, po_lines, purchase_orders,
     erp_requisitions, pages, request_events, requests,
-    par_levels, units, uom_conversions, item_packages, items, suppliers
+    par_levels, units, uom_conversions, item_packages, items, suppliers, settings
 cascade;

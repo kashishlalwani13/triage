@@ -1,0 +1,39 @@
+# Triage rule book: every rule the system uses lives here, in one place.
+# After editing, copy it into the database:  python src/sync_settings.py
+#
+# All hours, limits, timers and targets below are DESIGN CHOICES for this simulation.
+# They are not hospital standards or regulatory requirements.
+
+business_hours:
+  start: "07:00"
+  end: "17:00"
+  weekdays_only: true   # Saturday and Sunday count as after hours
+
+approval:
+  regular_limit_usd: 1000   # Regular requests above this need Buyer approval. STAT and Emergency Replenishment skip it.
+
+escalation:   # STAT requests only
+  page_buyer_after_min: 5       # not acknowledged by Dispatch within this time -> page the Buyer
+  page_on_call_after_min: 15    # not resolved within this time -> page the On-Call Supply Chain Administrator
+
+targets_min:   # time to fulfill or expedite, in minutes (design choices)
+  stat: 30
+  emergency_replenishment: 120
+  regular: 1440   # 24 hours
+
+flags:
+  at_risk_share: 0.5         # "at risk" once 50% of the target time has passed
+  breached_share: 1.0        # "breached" once 100% has passed
+  stat_overuse_share: 0.20   # dashboard flags a unit when more than 20% of its requests are STAT
+
+clock:
+  seconds_per_minute: 60   # 60 = real time. Set to 1 for a live demo: a 15-minute escalation then takes 15 seconds.
+
+mock_erp:
+  failure_rate: 0.15   # share of calls the mock ERP fails on purpose, to prove retries work
+
+integration:
+  retry_waits_sec: [1, 2, 4]   # wait before each retry; after the last one the request goes to integration_errors
+
+matching:
+  price_tolerance_share: 0.02   # invoice price per each may differ from the PO by up to 2%

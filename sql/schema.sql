@@ -1,7 +1,20 @@
--- Triage database schema: all 21 tables.
+-- Triage database schema: all 22 tables.
 -- Safe to re-run: "if not exists" skips tables that already exist and never deletes data.
 -- Tables are created in dependency order: a table must exist before another table can point to it.
 -- The mock ERP tables are a simulation. They are not Workday or any real ERP system.
+
+
+-- =====================================================================
+-- CONFIGURATION: the rule book.
+-- =====================================================================
+
+-- A copy of config/settings.yaml, so rules written in SQL can read them.
+-- The YAML file is the source of truth; src/sync_settings.py refreshes this copy.
+create table if not exists settings (
+    key    text primary key,   -- e.g. 'approval.regular_limit_usd'
+    value  text not null       -- stored as text; each rule converts it to a number, time or true/false
+);
+comment on table settings is 'DESIGN CHOICES: copy of config/settings.yaml. Limits and targets are not hospital standards.';
 
 
 -- =====================================================================
