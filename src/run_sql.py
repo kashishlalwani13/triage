@@ -20,6 +20,9 @@ def run_sql_file(path: str) -> None:
     # One connection = one transaction: if any statement fails, nothing is saved.
     with psycopg.connect(get_database_url()) as conn:
         cursor = conn.execute(sql)
+        # A file with several statements gives one result per statement; move to the last one.
+        while cursor.nextset():
+            pass
         if cursor.description:   # the last statement returned rows
             columns = [col.name for col in cursor.description]
             print(pd.DataFrame(cursor.fetchall(), columns=columns).to_string(index=False))

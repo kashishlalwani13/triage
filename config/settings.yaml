@@ -5,6 +5,7 @@
 # They are not hospital standards or regulatory requirements.
 
 business_hours:
+  time_zone: "America/Chicago"   # the hospital's local time; the database clock itself runs in UTC
   start: "07:00"
   end: "17:00"
   weekdays_only: true   # Saturday and Sunday count as after hours
