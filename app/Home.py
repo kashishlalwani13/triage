@@ -34,30 +34,33 @@ k4.metric("Escalation pages sent", int(stats.pages))
 st.markdown("### Modules")
 TILES = [
     ("Request supplies", "Nurse or call-center agent submits a STAT, Emergency or Regular request.",
-     "pages/1_Nurse_Request.py", "🩺"),
+     "pages/1_Nurse_Request.py", ":material/add_shopping_cart:"),
     ("Supply board", "Dispatch, Buyer and On-Call work their queue. Buttons follow database rules.",
-     "pages/2_Board.py", "📋"),
-    ("ERP integration", "Approved requests sent to a mock ERP: no duplicates, retries on failure.", None, "🔗"),
-    ("Invoice match", "Three-way match after unit-of-measure conversion (1 BX = 10 EA).", None, "🧾"),
+     "pages/2_Board.py", ":material/view_kanban:"),
+    ("ERP integration", "Approved requests sent to a mock ERP: no duplicates, retries on failure.", None, None),
+    ("Invoice match", "Three-way match after unit-of-measure conversion (1 BX = 10 EA).", None, None),
 ]
 for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
     with column.container(border=True, height=190):
         soon = "" if page else ' <span class="tri-soon">COMING SOON</span>'
-        st.markdown(f'<div class="tri-tile"><h4>{icon} {name}{soon}</h4><p>{blurb}</p></div>',
+        st.markdown(f'<div class="tri-tile"><h4>{name}{soon}</h4><p>{blurb}</p></div>',
                     unsafe_allow_html=True)
         if page:
-            st.page_link(page, label=f"Open {name.lower()} →")
+            st.page_link(page, label=f"Open {name.lower()}", icon=icon)
+
+st.page_link("pages/3_Documentation.py", label="Documentation: requirements, design, testing, deployment, roadmap",
+             icon=":material/description:")
 
 # ---------- Guided tour ----------
 st.markdown("### Try it in 2 minutes")
 st.markdown(
     """
-1. In the sidebar, choose **Nurse**. Open **Request supplies**, pick an item, choose **STAT** and submit.
+1. In the sidebar, choose **Nurse**. Open **Nurse Request**, pick an item, choose **STAT** and submit.
    The receipt shows how the database routed it and who was paged.
-2. Switch the sidebar to **Dispatch** and open **Supply board**. Your STAT request is at the top.
+2. Switch the sidebar to **Dispatch** and open **Board**. Your STAT request is at the top.
    Press **Acknowledge**, then **Delivered**.
 3. Or leave a STAT request alone: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
-   Watch **Latest pages** on the board.
+   Watch **Latest pages** on the Board.
 4. Try the same request as a **Call-Center Agent** to see the "on behalf of" path that direct requests replace.
 """
 )

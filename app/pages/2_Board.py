@@ -14,12 +14,21 @@ from db import execute, query, setup_page
 from ui import pill
 
 BUTTONS = {
-    "ACKNOWLEDGE": "👋 Acknowledge",
-    "FULFILL": "✅ Delivered",
-    "EXPEDITE": "🚚 Expedited with supplier",
-    "APPROVE": "👍 Approve",
-    "REJECT": "✋ Reject",
-    "POST_REVIEW": "📝 Mark reviewed",
+    "ACKNOWLEDGE": "Acknowledge",
+    "FULFILL": "Delivered",
+    "EXPEDITE": "Expedited with supplier",
+    "APPROVE": "Approve",
+    "REJECT": "Reject",
+    "POST_REVIEW": "Mark reviewed",
+}
+# Monochrome Material icons (built into Streamlit), the style enterprise software uses.
+ICONS = {
+    "ACKNOWLEDGE": ":material/how_to_reg:",
+    "FULFILL": ":material/check_circle:",
+    "EXPEDITE": ":material/local_shipping:",
+    "APPROVE": ":material/thumb_up:",
+    "REJECT": ":material/block:",
+    "POST_REVIEW": ":material/rate_review:",
 }
 BOARD_ROLES = ("DISPATCH", "BUYER", "ON_CALL_ADMIN")
 
@@ -84,7 +93,7 @@ def board() -> None:
 
     st.subheader(f"Your queue · {len(queue)}")
     if queue.empty:
-        st.write("Nothing waiting for you. 🎉")
+        st.info("No requests are waiting for your role.", icon=":material/inbox:")
 
     for _, r in queue.iterrows():
         # The key gives the card a CSS class, so ui.py can color its left edge by urgency.
@@ -100,7 +109,7 @@ def board() -> None:
             st.caption(f"{r.route.replace('_', ' ').title()} · {timing}{paged} · for {r.requested_by}{agent}")
             actions = r.actions.split(",")
             for column, action in zip(st.columns(len(actions) + 2)[: len(actions)], actions):
-                column.button(BUTTONS[action], key=f"{action}-{r.request_id}",
+                column.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",
                               on_click=do_action, args=(int(r.request_id), action))
 
     st.subheader("Latest pages")

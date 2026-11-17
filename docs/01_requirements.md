@@ -1,0 +1,69 @@
+# 1. Requirements
+
+## The problem
+
+In many hospitals, a nurse who needs a supply that isn't on the shelf phones a **supply call center**. An agent
+then types the order into the ERP *on behalf of* the nurse. That adds a hand-off and a wait, and it creates room
+for errors:
+
+- **Urgency gets lost.** A patient-impacting (STAT) request looks the same in the queue as a routine one.
+- **No one owns the clock.** If a STAT request sits unanswered, nothing escalates it automatically.
+- **Units of measure don't line up.** An item ordered as "1 box" and invoiced as "10 each" raises a false
+  exception in accounts payable, and a payment gets held for no real reason.
+
+## Goal
+
+Triage lets nurses **request supplies directly**. The system triages each request on its own: it routes it,
+applies approval rules and escalates STAT requests. It also sends approved requests to the ERP without
+duplicates, and matches supplier invoices after converting units of measure.
+
+Triage is an open-source **reference build and simulation**. It is not a product in use at any hospital.
+
+## Users and roles
+
+| Role | What they do in Triage |
+| --- | --- |
+| **Nurse** | Submits a request directly from the unit |
+| **Call-Center Agent** | Submits a request *on behalf of* a nurse who phoned in (the path Triage replaces) |
+| **Dispatch** | Picks and delivers stock items. First to be paged for STAT (escalation level 1) |
+| **Buyer** | Approves large Regular requests, expedites supplier orders, reviews STAT afterward (level 2) |
+| **On-Call Supply Chain Administrator** | After-hours and final escalation (level 3) |
+| **AP Clerk** | Works invoice match exceptions (planned) |
+
+There is no login in the prototype. A role switcher in the sidebar sets the current role, and that role is
+recorded on every action.
+
+## Functional requirements
+
+| # | Requirement | Status |
+| --- | --- | --- |
+| F1 | A nurse or agent can submit a request with item, quantity, unit of measure and urgency type | Complete |
+| F2 | Three urgency types: **STAT** (patient impacted, needed now), **Emergency Replenishment** (unit missed its normal par run), **Regular** | Complete |
+| F3 | Route by item type: stock item → **stock request** (pick and deliver); non-stock → **requisition** (order from supplier) | Complete |
+| F4 | Regular requests over **$1,000** need Buyer approval. STAT and Emergency skip approval and are reviewed by a Buyer afterward | Complete |
+| F5 | In business hours (weekdays 07:00–17:00) a STAT request pages **Dispatch**; after hours it pages the **On-Call Admin** directly | Complete |
+| F6 | STAT not acknowledged in **5 min** → page the Buyer. Not resolved in **15 min** → page the On-Call Admin | Complete |
+| F7 | Each open request is flagged **on track**, **at risk** (50% of target) or **breached** (100%). Targets: STAT 30 min, Emergency 2 h, Regular 24 h | Complete |
+| F8 | Warn (don't block) when the quantity requested plus on hand would exceed the unit's **par level** | Complete |
+| F9 | Each role sees only the actions it may take, and the database refuses anything else | Complete |
+| F10 | Send approved requests to a **mock ERP** with an idempotency key, retrying failures (1 s, 2 s, 4 s) and queuing what still fails | In progress |
+| F11 | **Three-way match** invoice, PO and receipt after converting to base units, with reason codes | Planned |
+| F12 | Dashboards: direct vs call-center path, false exceptions avoided by unit-of-measure conversion, STAT overuse by unit (over 20%) | Planned |
+
+## Non-functional requirements
+
+| Requirement | How Triage meets it |
+| --- | --- |
+| **No duplicates** | Every request carries an idempotency key, which the database enforces as unique. A double-click saves one request |
+| **Auditability** | Every change is written to an append-only history (`request_events`) with the role that made it. Every page is logged |
+| **Rules in one place** | Business rules live in the database, so the screen, tests and any future client all follow the same rules |
+| **Configurable** | Limits, targets and timings are in one rule book (`config/settings.yaml`). They are design choices, not hospital standards |
+| **Always-on escalation** | The escalation check runs on a schedule inside the database, not on anyone's laptop |
+| **Security** | The database's public web API is locked: row-level security on every table, and API roles have no access |
+| **Honest data** | Device data is real FDA GUDID data. Everything else is synthetic and labeled that way on every page |
+
+## Out of scope
+
+- Bill-only items (implants billed after use)
+- A real ERP. The ERP is a mock, not any real product
+- Real login and single sign-on (noted as the production step in [Status and roadmap](06_status_and_roadmap.md))

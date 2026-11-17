@@ -69,7 +69,7 @@ def execute(sql: str, params=None) -> None:
 
 def setup_page(title: str) -> str:
     """Page title, role switcher and simulated-data note. Returns the current role code, e.g. 'NURSE'."""
-    st.set_page_config(page_title=f"Triage · {title}", page_icon="🩺", layout="wide")
+    st.set_page_config(page_title=f"Triage · {title}", page_icon=":material/local_hospital:", layout="wide")
 
     # Kept in session_state (not a widget key) so the chosen role survives switching pages.
     labels = list(ROLES)

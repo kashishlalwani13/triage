@@ -17,7 +17,7 @@ REQUEST_TYPES = {
     "EMERGENCY_REPLENISHMENT": "Missed the normal par run; needed before the next one. Skips approval.",
     "REGULAR": "Normal request. Over the approval limit, a Buyer approves it.",
 }
-SLA_LIGHTS = {"ON_TRACK": "🟢 On track", "AT_RISK": "🟡 At risk", "BREACHED": "🔴 Breached"}
+SLA_LIGHTS = {"ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached"}
 
 role = setup_page("Request supplies")
 
@@ -27,7 +27,8 @@ if role not in ("NURSE", "CALL_CENTER_AGENT"):
 
 on_behalf = role == "CALL_CENTER_AGENT"
 if on_behalf:
-    st.write("📞 **Call-center mode:** you're entering this request **on behalf of** a nurse who phoned in.")
+    st.info("**Call-center mode:** you're entering this request **on behalf of** a nurse who phoned in.",
+            icon=":material/support_agent:")
 
 
 # ---------- 1. Who and where ----------
@@ -70,7 +71,7 @@ item_id = st.selectbox(
     list(items.index),
     format_func=lambda i: (
         f"{items.at[i, 'brand_name']} · {items.at[i, 'category']} · {items.at[i, 'company_name']}"
-        + ("  ✓ on your par list" if items.at[i, "par_location"] else "")
+        + ("  · on your par list" if items.at[i, "par_location"] else "")
     ),
 )
 item = items.loc[item_id]
