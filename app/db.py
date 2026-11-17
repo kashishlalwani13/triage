@@ -10,6 +10,8 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
+from ui import apply_style, header
+
 # Sidebar label -> the role code stored on every action (matches the checks in sql/schema.sql).
 ROLES = {
     "Nurse": "NURSE",
@@ -63,6 +65,8 @@ def setup_page(title: str) -> str:
     st.sidebar.caption("No login in this demo: pick a role. It's recorded on every action.")
     st.sidebar.caption(SIMULATED_NOTE)
 
-    st.title(title)
-    st.caption(SIMULATED_NOTE)
+    apply_style()
+    header(title, st.session_state.role_label, SIMULATED_NOTE)
+    if title != "Triage":
+        st.title(title)
     return ROLES[st.session_state.role_label]

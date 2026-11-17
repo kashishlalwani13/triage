@@ -1,7 +1,7 @@
 -- Triage database schema: all 22 tables.
 -- Safe to re-run: "if not exists" skips tables that already exist and never deletes data.
 -- Tables are created in dependency order: a table must exist before another table can point to it.
--- The mock ERP tables are a simulation. They are not Workday or any real ERP system.
+-- The mock ERP tables are a simulation. They do not represent any real ERP product.
 
 
 -- =====================================================================
@@ -142,7 +142,7 @@ create table if not exists pages (
 );
 comment on table pages is 'SYNTHETIC: simulated escalation pages.';
 
--- MOCK ERP: requisitions as recorded by the mock ERP (not Workday or any real system).
+-- MOCK ERP: requisitions as recorded by the mock ERP (not any real ERP product).
 -- request_id is a plain number, not a foreign key: the ERP is a separate system and doesn't share our tables.
 create table if not exists erp_requisitions (
     erp_req_id       bigint generated always as identity primary key,

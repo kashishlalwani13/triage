@@ -1,54 +1,69 @@
-"""Triage home page. Run the app with:  streamlit run app/Home.py"""
+"""Triage home page, laid out like an ERP launchpad. Run the app with:  streamlit run app/Home.py"""
 
 import streamlit as st
 
-from db import setup_page
+from db import query, setup_page
 
 setup_page("Triage")
 
+st.markdown("# Hospital supply requests, without the phone call.")
 st.markdown(
-    """
-**Hospital supply requests and invoice control, without the phone call.**
-
-Nurses request supplies directly instead of phoning a supply call center. Every request is triaged by the
-database the moment it's saved:
-
-- **Routed** by item type: stock items are picked by Dispatch; non-stock items become requisitions for a supplier.
-- **Approved** automatically, unless it's a Regular request over the limit (the Buyer approves those).
-- **Escalated** if it's STAT and nobody acts: Dispatch → Buyer → On-Call Supply Chain Administrator.
-
-Pick a role in the sidebar, then open a page.
-"""
+    "Nurses request supplies directly instead of phoning a supply call center. The database triages every "
+    "request the moment it's saved: it **routes** it by item type, **approves** it or sends it to a Buyer, "
+    "and **escalates** STAT requests from Dispatch to the Buyer to the On-Call Supply Chain Administrator "
+    "if nobody acts."
 )
 
-st.subheader("Try it in 2 minutes")
+# ---------- Live numbers, straight from the database ----------
+stats = query(
+    """
+    select count(*)                                                    as total,
+           count(*) filter (where s.request_id is not null)            as open,
+           count(*) filter (where s.request_id is not null and r.request_type = 'STAT') as stat_open,
+           (select count(*) from pages)                                as pages
+    from requests r left join request_sla s on s.request_id = r.request_id
+    """
+).iloc[0]
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Requests submitted", int(stats.total))
+k2.metric("Open now", int(stats.open))
+k3.metric("STAT open", int(stats.stat_open))
+k4.metric("Escalation pages sent", int(stats.pages))
+
+# ---------- Module tiles ----------
+st.markdown("### Modules")
+TILES = [
+    ("Request supplies", "Nurse or call-center agent submits a STAT, Emergency or Regular request.",
+     "pages/1_Nurse_Request.py", "🩺"),
+    ("Supply board", "Dispatch, Buyer and On-Call work their queue. Buttons follow database rules.",
+     "pages/2_Board.py", "📋"),
+    ("ERP integration", "Approved requests sent to a mock ERP: no duplicates, retries on failure.", None, "🔗"),
+    ("Invoice match", "Three-way match after unit-of-measure conversion (1 BX = 10 EA).", None, "🧾"),
+]
+for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
+    with column.container(border=True, height=190):
+        soon = "" if page else ' <span class="tri-soon">COMING SOON</span>'
+        st.markdown(f'<div class="tri-tile"><h4>{icon} {name}{soon}</h4><p>{blurb}</p></div>',
+                    unsafe_allow_html=True)
+        if page:
+            st.page_link(page, label=f"Open {name.lower()} →")
+
+# ---------- Guided tour ----------
+st.markdown("### Try it in 2 minutes")
 st.markdown(
     """
-1. In the sidebar, choose **Nurse**. Open **Nurse Request**, pick an item, choose **STAT** and submit.
+1. In the sidebar, choose **Nurse**. Open **Request supplies**, pick an item, choose **STAT** and submit.
    The receipt shows how the database routed it and who was paged.
-2. Switch the sidebar to **Dispatch** and open **Board**. Your STAT request is at the top.
+2. Switch the sidebar to **Dispatch** and open **Supply board**. Your STAT request is at the top.
    Press **Acknowledge**, then **Delivered**.
-3. Leave a STAT request alone instead: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
-   Watch **Latest pages** on the Board.
-4. Try the same request as a **Call-Center Agent** to see the "on behalf of" path the direct path replaces.
+3. Or leave a STAT request alone: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
+   Watch **Latest pages** on the board.
+4. Try the same request as a **Call-Center Agent** to see the "on behalf of" path that direct requests replace.
 """
 )
-
-with st.container(border=True):
-    st.markdown(
-        """
-**Prototype status**
-
-✅ **Built:** direct requests, routing (stock vs non-stock), approval rules, STAT escalation ladder
-running on a database schedule, role-based board with rules enforced in the database, live auto-refresh.
-
-🔧 **In progress:** integration with a mock ERP (no duplicates, retries on failure), UOM-aware three-way
-invoice matching, and dashboards comparing the direct path with the call-center path.
-"""
-    )
 
 st.info(
-    "This is an open-source simulation. Device data comes from the FDA's public GUDID database; "
-    "everything else is synthetic. The ERP is a mock, not a real system. "
-    "Targets and limits are design choices, not hospital standards."
+    "Prototype · open-source simulation. Device data comes from the FDA's public GUDID database; everything "
+    "else is synthetic. The ERP is a mock, not a real system. Targets and limits are design choices, "
+    "not hospital standards."
 )

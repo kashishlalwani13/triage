@@ -10,6 +10,7 @@ import psycopg
 import streamlit as st
 
 from db import execute, query, setup_page
+from ui import pill
 
 REQUEST_TYPES = {
     "STAT": "Patient impacted, needed now. Skips approval; pages Dispatch.",
@@ -38,6 +39,7 @@ unit_id = col_unit.selectbox("Unit", list(unit_names), format_func=unit_names.ge
 nurse_name = col_name.text_input(
     "Nurse you're calling for" if on_behalf else "Your name",
     value=st.session_state.get("nurse_name", "RN Demo"),
+    max_chars=40,   # visitors type this and others see it, so keep it short
 )
 st.session_state.nurse_name = nurse_name
 
@@ -132,7 +134,7 @@ if st.button("Submit request", type="primary", disabled=not nurse_name.strip()):
 if "last_key" in st.session_state:
     receipt = query(
         """
-        select r.request_id, r.route, r.status,
+        select r.request_id, r.request_type, r.route, r.status,
                (select note from request_events e where e.request_id = r.request_id and e.event_type = 'TRIAGED') as reason,
                (select string_agg('Level ' || p.level || ' ' || replace(p.paged_role, '_', ' '), ', ' order by p.level)
                 from pages p where p.request_id = r.request_id) as paged
@@ -144,6 +146,7 @@ if "last_key" in st.session_state:
         r = receipt.iloc[0]
         with st.container(border=True):
             st.success(f"Request #{r.request_id} submitted")
+            st.markdown(pill(r.request_type) + pill(r.status), unsafe_allow_html=True)
             c1, c2, c3 = st.columns(3)
             c1.metric("Route", r.route.replace("_", " ").title())
             c2.metric("Status", r.status.replace("_", " ").title())

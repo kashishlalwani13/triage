@@ -1,0 +1,122 @@
+"""Look and feel shared by every page: the brand styles, the app header and the status pills.
+
+Kept apart from db.py so data access and appearance can change independently.
+Colors come from one palette below; pages never hard-code a color.
+"""
+
+import html
+
+import streamlit as st
+
+PALETTE = {
+    "cream": "#fcf1ee",
+    "card": "#fffaf7",
+    "chip": "#f6e3e1",
+    "blush": "#f1d5d5",
+    "line": "#e8cdbd",
+    "ink": "#2a1418",
+    "muted": "#6b4a50",
+    "deep": "#1c110b",
+    "burgundy": "#7d2a3a",
+    "gold": "#d9b37c",
+    "gold_soft": "#f3e4c8",
+    "leaf": "#44583a",
+    "leaf_soft": "#e7eedf",
+    "parchment": "#f2e8d5",
+}
+
+# Pill colors (background, text) for request types, statuses and SLA flags.
+# Urgent or late things are burgundy, waiting things are gold, healthy things are leaf green.
+P = PALETTE
+PILLS = {
+    "STAT": (P["burgundy"], "#fffaf7"),
+    "EMERGENCY_REPLENISHMENT": (P["gold"], P["deep"]),
+    "REGULAR": (P["chip"], P["muted"]),
+    "SUBMITTED": (P["chip"], P["muted"]),
+    "PENDING_APPROVAL": (P["gold_soft"], "#6b4a1e"),
+    "APPROVED": (P["leaf_soft"], P["leaf"]),
+    "ACKNOWLEDGED": (P["gold_soft"], "#6b4a1e"),
+    "EXPEDITED": (P["blush"], P["burgundy"]),
+    "FULFILLED": (P["leaf"], "#fffaf7"),
+    "REJECTED": (P["chip"], P["muted"]),
+    "ON_TRACK": (P["leaf_soft"], P["leaf"]),
+    "AT_RISK": (P["gold_soft"], "#6b4a1e"),
+    "BREACHED": (P["burgundy"], "#fffaf7"),
+}
+PILL_LABELS = {"ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached"}
+
+CSS = f"""
+<style>
+/* Streamlit's own top bar: make it blend in. */
+header[data-testid="stHeader"] {{ background: transparent; }}
+.block-container {{ padding-top: 2.2rem; max-width: 1200px; }}
+
+/* App header bar, like an ERP's: product name, breadcrumb, who is acting. */
+.tri-bar {{
+  background: {P["deep"]}; color: {P["parchment"]}; border-radius: 0.8rem;
+  padding: 0.9rem 1.3rem; display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem;
+}}
+.tri-brand {{ font-family: 'Manrope', sans-serif; font-size: 1.35rem; font-weight: 800;
+  color: {P["gold"]}; line-height: 1; letter-spacing: -0.01em; }}
+.tri-brand small {{ font-family: 'Manrope', sans-serif; font-size: 0.8rem; color: {P["parchment"]};
+  opacity: 0.75; margin-left: 0.6rem; letter-spacing: 0.04em; text-transform: uppercase; }}
+.tri-crumb {{ font-size: 0.85rem; opacity: 0.8; }}
+.tri-role {{ border: 1px solid {P["gold"]}; color: {P["gold"]}; border-radius: 999px;
+  padding: 0.25rem 0.8rem; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }}
+.tri-note {{ font-size: 0.78rem; color: {P["muted"]}; margin: 0 0 1rem 0.2rem; }}
+
+/* Status pills. */
+.tri-pill {{ display: inline-block; border-radius: 999px; padding: 0.12rem 0.65rem; font-size: 0.74rem;
+  font-weight: 700; letter-spacing: 0.03em; margin-right: 0.3rem; white-space: nowrap; }}
+
+/* KPI tiles (st.metric). */
+div[data-testid="stMetric"] {{ background: {P["card"]}; border: 1px solid {P["line"]};
+  border-radius: 0.8rem; padding: 0.8rem 1rem; }}
+div[data-testid="stMetricLabel"] p {{ color: {P["muted"]}; font-size: 0.8rem; text-transform: uppercase;
+  letter-spacing: 0.05em; }}
+
+/* Bordered containers become cards. Board cards get a colored left edge by urgency. */
+div[data-testid="stVerticalBlockBorderWrapper"] {{ background: {P["card"]}; }}
+div[class*="st-key-card-STAT"] {{ border-left: 6px solid {P["burgundy"]} !important; }}
+div[class*="st-key-card-EMERGENCY_REPLENISHMENT"] {{ border-left: 6px solid {P["gold"]} !important; }}
+div[class*="st-key-card-REGULAR"] {{ border-left: 6px solid {P["line"]} !important; }}
+div[class*="st-key-card-"] {{ background: {P["card"]}; border-radius: 0.8rem; }}
+
+/* Module tiles on the home page. */
+.tri-tile h4 {{ margin: 0 0 0.2rem 0; }}
+.tri-tile p {{ color: {P["muted"]}; font-size: 0.88rem; margin: 0; }}
+.tri-soon {{ background: {P["chip"]}; color: {P["muted"]}; border-radius: 999px; padding: 0.1rem 0.55rem;
+  font-size: 0.7rem; font-weight: 700; }}
+</style>
+"""
+
+
+def apply_style() -> None:
+    st.markdown(CSS, unsafe_allow_html=True)
+
+
+def header(title: str, role_label: str, note: str) -> None:
+    """The dark bar at the top of every page, then the simulated-data note."""
+    crumb = "Home" if title == "Triage" else f"Home › {html.escape(title)}"
+    st.markdown(
+        f"""
+        <div class="tri-bar">
+          <div><span class="tri-brand">Triage<small>Supply requests</small></span></div>
+          <div class="tri-crumb">{crumb}</div>
+          <div class="tri-role">Acting as · {html.escape(role_label)}</div>
+        </div>
+        <div class="tri-note">{html.escape(note)}</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def pill(code) -> str:
+    """HTML for one colored status pill, e.g. pill('STAT'). Unknown codes get the neutral style."""
+    if code is None:
+        return ""
+    code = str(code)
+    background, color = PILLS.get(code, (P["chip"], P["muted"]))
+    label = PILL_LABELS.get(code, code.replace("_", " "))
+    return f'<span class="tri-pill" style="background:{background};color:{color}">{html.escape(label)}</span>'

@@ -1,0 +1,27 @@
+# Streamlit settings for every page. Secrets do NOT go here (they go in .streamlit/secrets.toml, which git ignores).
+
+[theme]
+base = "light"
+primaryColor = "#7d2a3a"              # burgundy: buttons, links, focus
+backgroundColor = "#fcf1ee"           # cream page background
+secondaryBackgroundColor = "#f8ece8"  # inputs and sidebar
+textColor = "#2a1418"                 # ink
+borderColor = "#e8cdbd"
+baseRadius = "0.6rem"
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap"
+headingFont = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#f6e3e1"
+
+[client]
+# Visitors see a short message instead of code and stack traces if something fails.
+showErrorDetails = "none"
+# Hide the developer menu (rerun, settings, deploy) from visitors.
+toolbarMode = "minimal"
+
+[browser]
+# Don't send usage statistics to Streamlit.
+gatherUsageStats = false

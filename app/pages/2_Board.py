@@ -4,11 +4,14 @@ Which requests appear, and which buttons each one gets, come from allowed_action
 sql/request_actions.sql. Pressing a button calls act_on_request(), which checks the rule again.
 """
 
+import html
+
 import pandas as pd
 import psycopg
 import streamlit as st
 
 from db import execute, query, setup_page
+from ui import pill
 
 BUTTONS = {
     "ACKNOWLEDGE": "👋 Acknowledge",
@@ -18,7 +21,6 @@ BUTTONS = {
     "REJECT": "✋ Reject",
     "POST_REVIEW": "📝 Mark reviewed",
 }
-LIGHTS = {"ON_TRACK": "🟢", "AT_RISK": "🟡", "BREACHED": "🔴"}
 BOARD_ROLES = ("DISPATCH", "BUYER", "ON_CALL_ADMIN")
 
 role = setup_page("Supply board")
@@ -63,24 +65,39 @@ def board() -> None:
         {"role": role},
     )
 
-    st.subheader(f"Your queue ({len(queue)})")
+    # KPI tiles across the whole open workload (not just this role's queue).
+    kpi = query(
+        """
+        select count(*)                                              as open,
+               count(*) filter (where r.request_type = 'STAT')       as stat,
+               count(*) filter (where s.sla_flag = 'AT_RISK')        as at_risk,
+               count(*) filter (where s.sla_flag = 'BREACHED')       as breached,
+               (select count(*) from pages where paged_at > now() - interval '24 hours') as pages_24h
+        from request_sla s join requests r on r.request_id = s.request_id
+        """
+    ).iloc[0]
+    tiles = st.columns(5)
+    for tile, (label, value) in zip(tiles, [("Open requests", kpi.open), ("STAT open", kpi.stat),
+                                            ("At risk", kpi.at_risk), ("Breached", kpi.breached),
+                                            ("Pages, last 24 h", kpi.pages_24h)]):
+        tile.metric(label, int(value))
+
+    st.subheader(f"Your queue · {len(queue)}")
     if queue.empty:
         st.write("Nothing waiting for you. 🎉")
 
     for _, r in queue.iterrows():
-        with st.container(border=True):
-            light = LIGHTS.get(r.sla_flag, "⚪")
+        # The key gives the card a CSS class, so ui.py can color its left edge by urgency.
+        with st.container(border=True, key=f"card-{r.request_type}-{r.request_id}"):
             st.markdown(
-                f"{light} **{r.request_type.replace('_', ' ')}** · #{r.request_id} · **{r.unit_code}** · "
-                f"{r.brand_name} · {r.qty}"
+                f"{pill(r.request_type)}{pill(r.status)}{pill(r.sla_flag)} &nbsp; "
+                f"**#{r.request_id} · {r.unit_code}** · {html.escape(r.brand_name)} · {r.qty}",
+                unsafe_allow_html=True,
             )
             timing = f"{r.elapsed_min} of {int(r.target_min)} min" if r.elapsed_min is not None else "closed"
             paged = f" · paged up to level {int(r.highest_page_level)}" if pd.notna(r.highest_page_level) else ""
             agent = " (entered by call center)" if r.on_behalf_of else ""
-            st.caption(
-                f"{r.route.replace('_', ' ').title()} · {r.status.replace('_', ' ').title()} · {timing}{paged} · "
-                f"for {r.requested_by}{agent}"
-            )
+            st.caption(f"{r.route.replace('_', ' ').title()} · {timing}{paged} · for {r.requested_by}{agent}")
             actions = r.actions.split(",")
             for column, action in zip(st.columns(len(actions) + 2)[: len(actions)], actions):
                 column.button(BUTTONS[action], key=f"{action}-{r.request_id}",
