@@ -44,14 +44,27 @@ def get_connection():
     return conn
 
 
+def _run(sql: str, params=None):
+    """Run one statement. If the connection was dropped (Supabase closes idle ones), reconnect and try once more.
+
+    A retry is safe here: new requests carry an idempotency key, and act_on_request re-checks
+    the status, so a repeated statement can't create a duplicate or apply an action twice.
+    """
+    try:
+        return get_connection().execute(sql, params)
+    except psycopg.OperationalError:
+        _open_connection.clear()
+        return get_connection().execute(sql, params)
+
+
 def query(sql: str, params=None) -> pd.DataFrame:
-    cursor = get_connection().execute(sql, params)
+    cursor = _run(sql, params)
     columns = [col.name for col in cursor.description]
     return pd.DataFrame(cursor.fetchall(), columns=columns)
 
 
 def execute(sql: str, params=None) -> None:
-    get_connection().execute(sql, params)
+    _run(sql, params)
 
 
 def setup_page(title: str) -> str:
