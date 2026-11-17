@@ -14,7 +14,15 @@ select cron.schedule(
     'select escalate_stat_requests()'  -- what to run
 );
 
--- Show the scheduled job so the run confirms it.
+-- pg_cron logs every run (about 8,600 a day at 10 s). Keep one day of history so the free database doesn't fill up.
+select cron.schedule(
+    'purge-cron-history',
+    '0 3 * * *',                       -- daily at 03:00 UTC
+    $$delete from cron.job_run_details where end_time < now() - interval '1 day'$$
+);
+
+-- Show the scheduled jobs so the run confirms them.
 select jobid, jobname, schedule, command, active
 from cron.job
-where jobname = 'escalate-stat-requests';
+where jobname in ('escalate-stat-requests', 'purge-cron-history')
+order by jobid;
