@@ -17,6 +17,9 @@ escalation:   # STAT requests only
   page_buyer_after_min: 5       # not acknowledged by Dispatch within this time -> page the Buyer
   page_on_call_after_min: 15    # not resolved within this time -> page the On-Call Supply Chain Administrator
 
+duplicates:
+  window_min: 30   # an open request from the same unit for the same item, size and type within this time triggers a "possible duplicate" warning
+
 targets_min:   # time to fulfill or expedite, in minutes (design choices)
   stat: 30
   emergency_replenishment: 120

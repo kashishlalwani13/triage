@@ -36,7 +36,10 @@ and every action is recorded with it. All data except FDA device details is simu
 8. The **live list** below refreshes every 5 seconds: status, minutes open, highest page level, and a traffic
    flag against the target: On track, At risk or Breached.
 
-Pressing Submit twice quickly still saves **one** request.
+After you submit, the form **locks**: extra clicks can't create extra requests. Press **New request** to start another.
+
+If your unit already has an **open** request for the same item, size and type from the last 30 minutes, you'll see a
+**possible duplicate** warning with its number. If it's a genuinely separate need, tick *Submit anyway*.
 
 ## As a Call-Center Agent: the old path
 

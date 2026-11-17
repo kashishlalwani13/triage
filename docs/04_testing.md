@@ -18,7 +18,7 @@ Run any test with `python src/run_sql.py sql/tests/<file>.sql`.
 
 ## Results
 
-Run on 2026-11-17 against the demo database. **19 of 19 checks passed.**
+Run on 2026-11-17 against the demo database. **25 of 25 checks passed** across four test suites.
 
 ### Request rules: routing, approval, first page (`test_request_rules.sql`)
 
@@ -65,6 +65,24 @@ S is a STAT stock request; R is a Regular non-stock request over the approval li
 Step 9 is the important one: the database refuses an action the screen would never offer, proving the rules hold
 even if someone bypasses the screen.
 
+### Possible-duplicate check (`test_duplicate_check.sql`)
+
+One open Regular request (ICU, 2 EA) is created, then the check is asked about similar requests.
+
+| Step | Check | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Same unit, item, size and type | found | found | Pass |
+| 2 | Different size (BX instead of EA) | none | none | Pass |
+| 3 | Different type (STAT instead of Regular) | none | none | Pass |
+| 4 | Different unit | none | none | Pass |
+| 5 | Same request, but 31 min old (outside the 30-min window) | none | none | Pass |
+| 6 | Same request, but already delivered | none | none | Pass |
+
+This test was added after a manual test found a gap: clicking Submit again after the page reset created a second
+request, because each new form gets a new idempotency key. The fix was two guards (the form locks after submit,
+and this possible-duplicate warning). Finding a gap by testing, fixing it, and adding a test for it is the loop
+every piece follows.
+
 ## Data checks
 
 Row counts after the build (`sql/checks/row_counts.sql`), same run:
@@ -76,7 +94,7 @@ Row counts after the build (`sql/checks/row_counts.sql`), same run:
 | Unit-of-measure conversions | 565 | Built from GUDID packaging |
 | Par levels | 120 | Synthetic |
 | Units / suppliers | 4 / 3 | Synthetic |
-| Rule book settings | 17 | Design choices |
+| Rule book settings | 18 | Design choices |
 
 Other checks in `sql/checks/`: settings in force, routing decisions with reasons, unit-of-measure examples, and
 the escalation job's recent runs (`cron_runs.sql`).
@@ -86,7 +104,6 @@ the escalation job's recent runs (`cron_runs.sql`).
 - **Scheduled escalation:** `cron_runs.sql` showed the job running every 10 seconds with status *succeeded*.
 - **Database lock:** `security.sql` showed row-level security on for all 22 tables and no read access for the
   public API role.
-- **Double submit:** pressing Submit repeatedly saves one request (idempotency key, unique in the database).
 
 ## Not yet tested (because not yet built)
 

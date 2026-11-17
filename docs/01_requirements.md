@@ -46,6 +46,7 @@ recorded on every action.
 | F7 | Each open request is flagged **on track**, **at risk** (50% of target) or **breached** (100%). Targets: STAT 30 min, Emergency 2 h, Regular 24 h | Complete |
 | F8 | Warn (don't block) when the quantity requested plus on hand would exceed the unit's **par level** | Complete |
 | F9 | Each role sees only the actions it may take, and the database refuses anything else | Complete |
+| F9a | Warn (don't block) when the same unit already has an open request for the same item, size and type from the last **30 min** | Complete |
 | F10 | Send approved requests to a **mock ERP** with an idempotency key, retrying failures (1 s, 2 s, 4 s) and queuing what still fails | In progress |
 | F11 | **Three-way match** invoice, PO and receipt after converting to base units, with reason codes | Planned |
 | F12 | Dashboards: direct vs call-center path, false exceptions avoided by unit-of-measure conversion, STAT overuse by unit (over 20%) | Planned |
@@ -54,7 +55,7 @@ recorded on every action.
 
 | Requirement | How Triage meets it |
 | --- | --- |
-| **No duplicates** | Every request carries an idempotency key, which the database enforces as unique. A double-click saves one request |
+| **No duplicates** | Every request carries an idempotency key, unique in the database, so the same submission can't be saved twice. The form locks after a submit. A new request for the same thing as an open one from the last 30 minutes triggers a "possible duplicate" warning |
 | **Auditability** | Every change is written to an append-only history (`request_events`) with the role that made it. Every page is logged |
 | **Rules in one place** | Business rules live in the database, so the screen, tests and any future client all follow the same rules |
 | **Configurable** | Limits, targets and timings are in one rule book (`config/settings.yaml`). They are design choices, not hospital standards |

@@ -28,7 +28,7 @@ false exception.
 | Requirements | [docs/01_requirements.md](docs/01_requirements.md) |
 | Design | [docs/02_design.md](docs/02_design.md): architecture, data model, flows, decisions |
 | User guide | [docs/03_user_guide.md](docs/03_user_guide.md) |
-| Testing | [docs/04_testing.md](docs/04_testing.md): 19 of 19 checks passing |
+| Testing | [docs/04_testing.md](docs/04_testing.md): 25 of 25 checks passing |
 | Setup and deployment | [docs/05_setup_and_deployment.md](docs/05_setup_and_deployment.md) |
 | Status and roadmap | [docs/06_status_and_roadmap.md](docs/06_status_and_roadmap.md) |
 

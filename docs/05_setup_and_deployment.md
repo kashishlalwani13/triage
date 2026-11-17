@@ -36,8 +36,9 @@ Run these in order. Each step is safe to re-run.
 | 5 | `python src/run_sql.py sql/request_rules.sql` | Routing, approval and first-page triggers |
 | 6 | `python src/run_sql.py sql/escalation.sql` | Escalation function and the SLA view |
 | 7 | `python src/run_sql.py sql/request_actions.sql` | Who may do what, and the action function |
-| 8 | `python src/run_sql.py sql/schedule.sql` | Schedules escalation every 10 s with pg_cron |
-| 9 | `python src/run_sql.py sql/security.sql` | Locks the public web API (row-level security, no API-role access) |
+| 8 | `python src/run_sql.py sql/duplicate_check.sql` | Possible-duplicate check for new requests |
+| 9 | `python src/run_sql.py sql/schedule.sql` | Schedules escalation every 10 s with pg_cron, and a daily log cleanup |
+| 10 | `python src/run_sql.py sql/security.sql` | Locks the public web API (row-level security, no API-role access) |
 
 Optional: `python src/fetch_gudid.py` downloads a fresh device sample from openFDA. The committed snapshot is used
 by default, so everyone gets the same devices.

@@ -111,6 +111,7 @@ is skipped (someone responded), but the 15-minute On-Call page still fires.
 | Scheduled escalation (pg_cron) | Time passing isn't a data change, so triggers can't catch it | Up to 10 s delay; acceptable for minute-level targets |
 | Hide buttons **and** re-check in the database | The screen guides people; the database enforces. A missed check in one screen can't break the rules | The rules must be read in two places, so both read the same view |
 | Row lock when acting on a request | If two people click at once, the second waits and sees the new status | Very short waits under contention |
-| Idempotency key on every request | Double-clicks and retries can't create duplicates | One extra unique column |
+| Idempotency key on every request | Retries and repeated clicks on the same request can't create a second row | One extra unique column |
+| Lock the form after submit, plus a possible-duplicate warning | A key only stops the *same* submission; a person pressing Submit again is a *new* submission, so it needs its own guard | A nurse with a genuine second need confirms with one tick |
 | Par warning, not a block | A nurse may have a real reason (a patient surge) | Relies on review instead of prevention |
 | Simulation clock setting | Demos can run a 15-minute escalation in 15 seconds | Must be reset to real time after a demo |

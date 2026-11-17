@@ -110,25 +110,53 @@ if item["par_location"] and eaches + item["on_hand_base"] > item["par_qty_base"]
 
 
 # ---------- 4. Submit ----------
-# One idempotency key per form: a double-click sends the same key, and the database keeps only one request.
+# Two guards against duplicates:
+#  1. One idempotency key per request. Extra clicks on the same request send the same key, and the database keeps
+#     one row. The key is renewed only when the nurse starts a new request, never right after a submit.
+#  2. After a submit the form locks (no Submit button) until the nurse presses "New request".
+# A separate check warns about an open request for the same thing from the last few minutes.
 form_key = st.session_state.setdefault("form_key", str(uuid.uuid4()))
 
-if st.button("Submit request", type="primary", disabled=not nurse_name.strip()):
-    try:
-        execute(
-            """
-            insert into requests (idempotency_key, unit_id, item_id, quantity, uom, request_type, path,
-                                  requested_by, entered_by_role, on_behalf_of)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            on conflict (idempotency_key) do nothing
-            """,
-            (form_key, int(unit_id), int(item_id), int(quantity), uom, request_type,
-             "CALL_CENTER" if on_behalf else "DIRECT", nurse_name.strip(), role, on_behalf),
+
+def start_new_request() -> None:
+    st.session_state.form_key = str(uuid.uuid4())
+    st.session_state.locked = False
+    st.session_state.pop("last_key", None)
+
+
+if not st.session_state.get("locked"):
+    duplicate = query(
+        "select * from find_duplicate_request(%s, %s, %s, %s)",
+        (int(unit_id), int(item_id), uom, request_type),
+    )
+    confirmed = True
+    if not duplicate.empty:
+        d = duplicate.iloc[0]
+        st.warning(
+            f"Possible duplicate: request #{d.request_id} for this item ({d.quantity} {uom}, "
+            f"{request_type.replace('_', ' ').title() if request_type != 'STAT' else 'STAT'}) was submitted "
+            f"{d.minutes_ago} min ago from this unit and is still open ({d.status.replace('_', ' ').lower()}).",
+            icon=":material/content_copy:",
         )
-        st.session_state.last_key = form_key
-        st.session_state.form_key = str(uuid.uuid4())   # the next request gets a fresh key
-    except psycopg.Error as error:
-        st.error(error.diag.message_primary or str(error))
+        confirmed = st.checkbox("This is a separate need. Submit anyway.")
+
+    if st.button("Submit request", type="primary", disabled=not (nurse_name.strip() and confirmed)):
+        try:
+            execute(
+                """
+                insert into requests (idempotency_key, unit_id, item_id, quantity, uom, request_type, path,
+                                      requested_by, entered_by_role, on_behalf_of)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                on conflict (idempotency_key) do nothing
+                """,
+                (form_key, int(unit_id), int(item_id), int(quantity), uom, request_type,
+                 "CALL_CENTER" if on_behalf else "DIRECT", nurse_name.strip(), role, on_behalf),
+            )
+            st.session_state.last_key = form_key
+            st.session_state.locked = True
+            st.rerun()   # redraw straight away without the Submit button
+        except psycopg.Error as error:
+            st.error(error.diag.message_primary or str(error))
 
 
 # ---------- 5. The receipt: what the database decided ----------
@@ -153,6 +181,7 @@ if "last_key" in st.session_state:
             c2.metric("Status", r.status.replace("_", " ").title())
             c3.metric("Paged", r.paged or "Nobody (not STAT)")
             st.caption(f"Why: {r.reason}")
+            st.button("New request", icon=":material/add:", on_click=start_new_request)
 
 
 # ---------- 6. Live list for this unit ----------
