@@ -161,7 +161,9 @@ def unit_requests(selected_unit: int) -> None:
         """
         select r.request_id as "#", i.brand_name as item, r.quantity || ' ' || r.uom as qty,
                r.request_type as type, r.status, s.sla_flag, s.elapsed_min as "minutes open",
-               s.highest_page_level as "paged up to level", r.submitted_at
+               coalesce('Level ' || (select max(p.level) from pages p where p.request_id = r.request_id), '-') as paged,
+               -- Stored in UTC; shown in the hospital's local time.
+               to_char(r.submitted_at at time zone setting('business_hours.time_zone'), 'Mon DD HH24:MI') as submitted
         from requests r
         join items i on i.item_id = r.item_id
         left join request_sla s on s.request_id = r.request_id
@@ -172,6 +174,7 @@ def unit_requests(selected_unit: int) -> None:
         (selected_unit,),
     )
     rows["sla_flag"] = rows["sla_flag"].map(SLA_LIGHTS).fillna("Closed")
+    rows["minutes open"] = rows["minutes open"].fillna("-")
     st.dataframe(rows.rename(columns={"sla_flag": "target"}), hide_index=True, width="stretch")
     st.caption("Updates every 5 seconds.")
 
