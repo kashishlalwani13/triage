@@ -160,10 +160,11 @@ if not st.session_state.get("locked"):
 
 
 # ---------- 5. The receipt: what the database decided ----------
-if "last_key" in st.session_state:
+@st.fragment(run_every=5)   # refreshes every 5 seconds, so the ERP order number appears once the worker sends it
+def show_receipt() -> None:
     receipt = query(
         """
-        select r.request_id, r.request_type, r.route, r.status,
+        select r.request_id, r.request_type, r.route, r.status, erp_label(r.request_id) as erp,
                (select note from request_events e where e.request_id = r.request_id and e.event_type = 'TRIAGED') as reason,
                (select string_agg('Level ' || p.level || ' ' || replace(p.paged_role, '_', ' '), ', ' order by p.level)
                 from pages p where p.request_id = r.request_id) as paged
@@ -176,12 +177,20 @@ if "last_key" in st.session_state:
         with st.container(border=True):
             st.success(f"Request #{r.request_id} submitted")
             st.markdown(pill(r.request_type) + pill(r.status), unsafe_allow_html=True)
-            c1, c2, c3 = st.columns(3)
+            c1, c2, c3, c4 = st.columns(4)
             c1.metric("Route", r.route.replace("_", " ").title())
             c2.metric("Status", r.status.replace("_", " ").title())
             c3.metric("Paged", r.paged or "Nobody (not STAT)")
+            c4.metric("ERP order", r.erp)
             st.caption(f"Why: {r.reason}")
-            st.button("New request", icon=":material/add:", on_click=start_new_request)
+            # Inside a self-refreshing fragment, so reload the whole page to unlock the form above.
+            if st.button("New request", icon=":material/add:"):
+                start_new_request()
+                st.rerun(scope="app")
+
+
+if "last_key" in st.session_state:
+    show_receipt()
 
 
 # ---------- 6. Live list for this unit ----------
@@ -195,6 +204,7 @@ def unit_requests(selected_unit: int) -> None:
         select r.request_id as "#", i.brand_name as item, r.quantity || ' ' || r.uom as qty,
                r.request_type as type, r.status, s.sla_flag, s.elapsed_min as "minutes open",
                coalesce('Level ' || (select max(p.level) from pages p where p.request_id = r.request_id), '-') as paged,
+               erp_label(r.request_id) as "ERP order",
                -- Stored in UTC; shown in the hospital's local time.
                to_char(r.submitted_at at time zone setting('business_hours.time_zone'), 'Mon DD HH24:MI') as submitted
         from requests r

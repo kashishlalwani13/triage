@@ -58,7 +58,7 @@ def board() -> None:
         """
         select * from (
             select r.request_id, r.request_type, r.status, r.route, r.quantity || ' ' || r.uom as qty,
-                   u.unit_code, i.brand_name, r.requested_by, r.on_behalf_of,
+                   u.unit_code, i.brand_name, r.requested_by, r.on_behalf_of, erp_label(r.request_id) as erp,
                    s.sla_flag, s.elapsed_min, s.target_min, s.highest_page_level,
                    (select string_agg(a.action, ',' order by a.action)
                     from allowed_actions(r.request_id, %(role)s) a) as actions
@@ -106,7 +106,8 @@ def board() -> None:
             timing = f"{r.elapsed_min} of {int(r.target_min)} min" if r.elapsed_min is not None else "closed"
             paged = f" · paged up to level {int(r.highest_page_level)}" if pd.notna(r.highest_page_level) else ""
             agent = " (entered by call center)" if r.on_behalf_of else ""
-            st.caption(f"{r.route.replace('_', ' ').title()} · {timing}{paged} · for {r.requested_by}{agent}")
+            st.caption(f"{r.route.replace('_', ' ').title()} · {timing}{paged} · for {r.requested_by}{agent}"
+                       f" · ERP: {r.erp}")
             actions = r.actions.split(",")
             for column, action in zip(st.columns(len(actions) + 2)[: len(actions)], actions):
                 column.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",

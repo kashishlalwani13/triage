@@ -33,10 +33,13 @@ flags:
 clock:
   seconds_per_minute: 60   # 60 = real time. Set to 1 for a live demo: a 15-minute escalation then takes 15 seconds.
 
-mock_erp:
-  failure_rate: 0.15   # share of calls the mock ERP fails on purpose, to prove retries work
+mock_erp:   # the mock ERP fails 15% of calls on purpose, in two different ways, to prove retries are safe
+  fail_before_save_rate: 0.10   # the call errors and nothing is saved ("the letter never arrived")
+  lost_reply_rate: 0.05         # the record IS saved, but the reply comes too late ("the reply got lost"); only this kind can cause duplicates
+  slow_reply_sec: 4             # how late a "lost" reply arrives; longer than integration.timeout_sec, so the worker gives up first
 
 integration:
+  timeout_sec: 2               # how long the worker waits for the ERP to answer before treating the call as failed
   retry_waits_sec: [1, 2, 4]   # wait before each retry; after the last one the request goes to integration_errors
 
 matching:

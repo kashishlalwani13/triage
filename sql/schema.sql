@@ -234,6 +234,7 @@ create table if not exists integration_log (
     http_status     integer,
     erp_number      text,   -- filled in when the ERP accepted it
     error_message   text,
+    erp_already_had_it boolean,   -- true = a retry got back the record the ERP had already saved (no duplicate)
     attempted_at    timestamptz not null default now()
 );
 comment on table integration_log is 'SYNTHETIC: simulated integration attempts.';
