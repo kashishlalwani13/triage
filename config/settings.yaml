@@ -44,3 +44,15 @@ integration:
 
 matching:
   price_tolerance_share: 0.02   # invoice price per each may differ from the PO by up to 2%
+
+procurement_sim:   # SYNTHETIC purchasing data made by src/simulate_procurement.py, to exercise the three-way match
+  purchase_orders: 60
+  seed: 7              # fixed, so every run produces the same data and the same results
+  mix:                 # share of purchase orders whose invoice shows each situation (adds up to 1.0)
+    clean: 0.35          # billed exactly as ordered
+    uom_billed: 0.25     # billed in eaches although ordered in boxes or cases: same thing, different unit
+    price_var: 0.10      # billed price more than the 2% tolerance above the PO
+    over_receipt: 0.10   # billed for more than the dock received
+    no_receipt: 0.08     # billed before anything was received
+    dup_invoice: 0.07    # the same invoice number sent twice
+    no_conversion: 0.05  # billed in a unit we have no conversion for

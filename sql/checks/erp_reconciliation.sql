@@ -14,14 +14,24 @@ purchase_orders_per_request as (
     from purchase_orders p
     join erp_requisitions e on e.erp_req_id = p.erp_req_id
     group by e.request_id
+),
+invoices_per_request as (
+    select e.request_id, count(distinct i.invoice_id) as invoices
+    from invoices i
+    join purchase_orders p  on p.po_id = i.po_id
+    join erp_requisitions e on e.erp_req_id = p.erp_req_id
+    group by e.request_id
 )
 select r.request_id,
        coalesce(e.erp_records, 0)      as erp_records,
        e.erp_numbers,
-       coalesce(p.purchase_orders, 0)  as purchase_orders
+       coalesce(p.purchase_orders, 0)  as purchase_orders,
+       coalesce(i.invoices, 0)         as invoices
 from requests r
 left join erp_records e                  on e.request_id = r.request_id
 left join purchase_orders_per_request p  on p.request_id = r.request_id
+left join invoices_per_request i         on i.request_id = r.request_id
 where coalesce(e.erp_records, 0) > 1
    or coalesce(p.purchase_orders, 0) > 1
+   or coalesce(i.invoices, 0) > 1
 order by r.request_id;
