@@ -12,6 +12,8 @@ and every action is recorded with it. All data except FDA device details is simu
 | **Home** | Anyone | Live counts, modules, and a 2-minute tour |
 | **Nurse Request** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
 | **Board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
+| **Invoice match** | AP Clerk (anyone can view) | Three-way match results and the exceptions to approve, hold or reject |
+| **Dashboard** | Anyone | Invoice control, ERP integration health, STAT use by unit, and a call-center what-if model |
 | **Documentation** | Anyone | This documentation |
 
 ## As a Nurse: submit a request
@@ -32,6 +34,8 @@ and every action is recorded with it. All data except FDA device details is simu
    - **Route**: Stock Request (picked from the storeroom) or Requisition (ordered from a supplier)
    - **Status**: Approved or Pending Approval
    - **Paged**: who was alerted, for STAT
+   - **ERP order**: "Queued" at first, then the mock ERP's order number (for example REQ-000120) once the
+     integration has sent it, usually within seconds. "After approval" means it waits for a Buyer first
    - **Why**: the system's reason, in plain words
 8. The **live list** below refreshes every 5 seconds: status, minutes open, highest page level, and a traffic
    flag against the target: On track, At risk or Breached.
@@ -63,7 +67,44 @@ Each card shows urgency, status and target, with a colored edge (burgundy = STAT
 If a button is pressed that the rules don't allow (for example, two people act at once), the database refuses
 and the board explains why.
 
-**Latest pages**, at the bottom, lists each escalation page: when, which request, level, who, and why.
+**Latest pages**, at the bottom, lists each escalation page: when, which request, level, who, and why. Each
+card also shows the request's **ERP** status.
+
+## As an AP Clerk: work invoice exceptions
+
+Open **Invoice match**. The tiles at the top show how many invoice lines were matched, how many were paid without
+a touch, the exceptions with unit conversion next to the exceptions there would be without it, and the amount on
+hold.
+
+- **Exceptions to work**: one card per exception, with what was ordered, received and billed, and a plain-English
+  explanation (for example "Price per each is $0.54 vs $0.50 on the PO (8.0%; the tolerance is 2%)"). Filter by
+  reason at the top.
+- Switch the sidebar to **AP Clerk** to act. **Approve payment** needs a reason in the note box: paying an invoice
+  that failed matching is the riskiest decision, so the database refuses an approval without one. **Hold** waits,
+  for example for a credit note. **Reject** sends it back.
+- **Decided**: every decision, with role and note (the audit trail).
+- **Matched after conversion**: invoices billed in a different unit than the PO that match once both are in
+  eaches. A matcher without conversion would have held each one.
+
+| Reason | Meaning |
+| --- | --- |
+| Price variance | Price per each is more than 2% away from the PO |
+| Billed over receipt | This invoice plus earlier ones on the same PO line bill more than was received |
+| No receipt | Billed before anything was received |
+| Duplicate invoice | The supplier sent this invoice number before |
+| Unit not convertible | Billed in a unit the item has no conversion for |
+
+## Dashboard
+
+Four tabs. The first three are computed live from the database:
+
+- **Invoice control**: exceptions by reason, with vs without unit conversion, and the false exceptions avoided.
+- **ERP integration**: requests sent, calls made including retries, failed calls, retries where the ERP already
+  had the order, and duplicate ERP orders (expected: zero). The latest attempts are listed.
+- **Requests and STAT use**: requests by path (direct vs call center) with median time to acknowledge and fulfill,
+  and the STAT share by unit, flagged above 20%.
+- **Call-center what-if**: a model, not a measurement. Set requests per day, minutes on hold and minutes dictating,
+  and it shows the nurse and agent hours the phone step costs per month.
 
 ## Guided demo (2 minutes)
 
@@ -77,6 +118,10 @@ and the board explains why.
 6. Submit another STAT and leave it alone. After 5 minutes the Buyer is paged, after 15 the On-Call Admin. Watch
    **Latest pages**. (The escalation check runs on a schedule in the database, around the clock.)
 7. Switch to **Call-Center Agent** and submit the same request: it's recorded "on behalf of" the nurse.
+8. Back on your receipt, watch **ERP order** change from Queued to an order number.
+9. **AP Clerk** → Invoice match. Try **Approve payment** without a reason (refused), then with one. Open
+   **Matched after conversion** to see what unit conversion saved.
+10. **Dashboard** → move the sliders on **Call-center what-if**.
 
 ## Good to know
 

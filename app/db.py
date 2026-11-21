@@ -10,6 +10,7 @@ import psycopg
 import streamlit as st
 from dotenv import load_dotenv
 
+from background_worker import start_background_worker
 from ui import apply_style, header
 
 # Sidebar label -> the role code stored on every action (matches the checks in sql/schema.sql).
@@ -70,6 +71,7 @@ def execute(sql: str, params=None) -> None:
 def setup_page(title: str) -> str:
     """Page title, role switcher and simulated-data note. Returns the current role code, e.g. 'NURSE'."""
     st.set_page_config(page_title=f"Triage · {title}", page_icon=":material/local_hospital:", layout="wide")
+    start_background_worker()   # the ERP worker: starts once per app process, on the first page view
 
     # Kept in session_state (not a widget key) so the chosen role survives switching pages.
     labels = list(ROLES)

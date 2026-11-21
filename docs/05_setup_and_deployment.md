@@ -21,7 +21,11 @@ pip install -r requirements.txt
    `#`, `@` and `/` break connection strings.
 4. Check it: `python src/check_connection.py`
 
-`.env` holds your password. It is listed in `.gitignore` and must never be committed.
+5. For the ERP integration, also fill in `SUPABASE_URL` (Project Settings → Data API) and `SUPABASE_SECRET_KEY`
+   (Project Settings → API Keys → Secret keys). The secret key is server-side only: never put it in a browser or a
+   commit.
+
+`.env` holds your password and secret key. It is listed in `.gitignore` and must never be committed.
 
 ## 3. Build the database
 
@@ -39,6 +43,11 @@ Run these in order. Each step is safe to re-run.
 | 8 | `python src/run_sql.py sql/duplicate_check.sql` | Possible-duplicate check for new requests |
 | 9 | `python src/run_sql.py sql/schedule.sql` | Schedules escalation every 10 s with pg_cron, and a daily log cleanup |
 | 10 | `python src/run_sql.py sql/security.sql` | Locks the public web API (row-level security, no API-role access) |
+| 11 | `python src/run_sql.py sql/mock_erp.sql` | The mock ERP function, callable only with the secret key |
+| 12 | `python src/run_sql.py sql/integration.sql` | Integration log column and the ERP status label shown on screens |
+| 13 | `python src/run_sql.py sql/three_way_match.sql` | The three-way match function (runs it with and without conversion) |
+| 14 | `python src/run_sql.py sql/ap_actions.sql` | AP Clerk rules, the action function, and the exception views |
+| 15 | `python src/simulate_procurement.py` then step 13 again | Synthetic purchase orders, receipts and invoices, then matches them |
 
 Optional: `python src/fetch_gudid.py` downloads a fresh device sample from openFDA. The committed snapshot is used
 by default, so everyone gets the same devices.
@@ -51,7 +60,16 @@ Check the build: `python src/run_sql.py sql/checks/row_counts.sql`
 streamlit run app/Home.py
 ```
 
-It opens at http://localhost:8501.
+It opens at http://localhost:8501. The ERP worker starts inside the app automatically when `SUPABASE_URL` and
+`SUPABASE_SECRET_KEY` are set. To run it on its own instead: `python src/erp_worker.py` (or `--once` to send what's
+waiting and stop).
+
+Useful extras:
+
+- `python src/integration_proof.py`: sends 100 synthetic requests through the real HTTP path and prints the
+  retry and duplicate counts, then removes them.
+- `python src/erp_probe.py`: forces each ERP outcome once and shows what the worker sees.
+- Tests: `python src/run_sql.py sql/tests/<file>.sql` (six suites).
 
 ## 5. Change the rules
 
@@ -70,10 +88,13 @@ Diagrams are written as Mermaid text inside `docs/*.md`. After editing one, run 
 1. Push the repo to GitHub.
 2. At [share.streamlit.io](https://share.streamlit.io), **Create app** → choose the repo, branch `main`, main file
    `app/Home.py`.
-3. **Advanced settings → Secrets**, add one line (TOML format, so the value is in quotes):
+3. **Advanced settings → Secrets**, add these lines (TOML format, so values are in quotes):
    ```toml
    DATABASE_URL = "postgresql://...your connection string..."
+   SUPABASE_URL = "https://your-project-ref.supabase.co"
+   SUPABASE_SECRET_KEY = "your secret key"
    ```
+   Secrets stay on the server; visitors' browsers never receive them.
 4. Deploy. Every push to `main` redeploys automatically.
 
 Work happens on a `dev` branch and is merged into `main` when tested, so the live demo stays stable.
@@ -87,3 +108,5 @@ Work happens on a `dev` branch and is merged into `main` when tested, so the liv
 | "server closed the connection unexpectedly" | Supabase closed an idle connection | The app reconnects and retries automatically |
 | STAT requests never escalate | Escalation job not scheduled | Run `sql/schedule.sql`, then check `sql/checks/cron_runs.sql` |
 | Secrets box says "invalid TOML" | Value pasted without quotes | Put the connection string in double quotes |
+| ERP order stays "Queued" | The worker isn't running, or the secret key is missing | Check `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; the app log says "ERP worker started" |
+| A request shows "Failed: in error queue" | Every retry failed | See `integration_errors` and `integration_log` for the error |

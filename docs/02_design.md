@@ -9,7 +9,9 @@ flowchart LR
     C["pg_cron<br/>every 10 s"] -- "escalate_stat_requests()" --> DB
     Y["config/settings.yaml<br/>rule book"] -- "sync_settings.py" --> DB
     F["FDA GUDID<br/>via openFDA"] -- "fetch + load" --> DB
-    DB -. "next: REST call" .-> E["Mock ERP<br/>(not a real product)"]
+    A --- W["ERP worker<br/>(background thread)"]
+    W -- "outbox: approved,<br/>not yet sent" --> DB
+    W -- "HTTPS + idempotency key<br/>retries 1 s, 2 s, 4 s" --> E["Mock ERP function<br/>via Supabase REST<br/>(not a real product)"]
 ```
 
 | Layer | Technology | Responsibility |
@@ -17,6 +19,7 @@ flowchart LR
 | Screens | Streamlit (Python) | Collect input, show results, refresh every 5 s. **No business rules** |
 | Rules and data | Supabase PostgreSQL | Tables, triggers, functions and views that decide routing, approval, escalation and permissions |
 | Scheduler | pg_cron (inside Postgres) | Runs the escalation check every 10 seconds |
+| Integration | Python worker + Supabase REST | Sends approved requests to the mock ERP over HTTPS, retries, logs every attempt |
 | Rule book | `config/settings.yaml` | Limits, targets and timings, copied into a `settings` table |
 | Reference data | FDA GUDID via openFDA | Real devices and their packaging (box of 100, case of 10 boxes) |
 
@@ -32,8 +35,8 @@ tests, scripts, a future integration), are readable by an analyst, and can't be 
 | **Configuration** | `settings` | Copy of the rule book |
 | **Master data** | `items`, `item_packages`, `uom_conversions`, `suppliers`, `units`, `par_levels` | Items and packaging are real GUDID. Prices, suppliers, units and par levels are synthetic |
 | **Requests** | `requests`, `request_events`, `pages` | The request, its full history, and every escalation page |
-| **Mock ERP and AP** | `erp_requisitions`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines` | Created now, used by the next modules |
-| **Logs** | `integration_log`, `integration_errors`, `match_results`, `exceptions`, `exception_actions` | Created now, used by the next modules |
+| **Mock ERP and AP** | `erp_requisitions`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines` | ERP records from the integration; synthetic purchase orders, receipts and invoices for matching |
+| **Logs** | `integration_log`, `integration_errors`, `match_results`, `exceptions`, `exception_actions` | Every ERP attempt, the error queue, match results (with and without conversion), and AP decisions |
 
 **Units of measure:** `uom_conversions` maps each item and unit (EA, BX, CS) to base units, built from GUDID
 packaging. Cost, par checks and invoice matching all convert to base units first.
@@ -101,6 +104,54 @@ flowchart LR
 **Acknowledged and resolved are separate timers.** If Dispatch acknowledges but doesn't deliver, the Buyer page
 is skipped (someone responded), but the 15-minute On-Call page still fires.
 
+## Sending approved requests to the ERP
+
+```mermaid
+flowchart LR
+    Q["Approved request<br/>ERP status: NOT SENT"] --> C["Worker claims it<br/>status: SENDING"]
+    C --> H{"Call mock ERP<br/>same key every time"}
+    H -- "reply in 2 s" --> S["SENT + ERP number<br/>shown to the nurse"]
+    H -- "error or no reply" --> R{"Retries left?"}
+    R -- "yes: wait 1, 2, 4 s" --> H
+    R -- no --> F["FAILED<br/>integration_errors queue"]
+```
+
+Real integrations fail in two ways: the call never arrives (resend, no harm), or it arrives but the reply is lost.
+The second causes duplicate orders, because the caller resends something that already exists. Triage handles both
+the same way:
+
+- **The key belongs to the request.** It is created with the request, before anything is sent. The worker never
+  creates one, so every retry, by any worker or agent, carries the same key.
+- **The ERP returns what it already has.** The mock ERP looks the key up first and returns the existing order if it
+  finds one. A unique constraint on the key is the guarantee when two calls overlap: in testing, a retry arrived
+  while the first save was still finishing, the lookup missed it, and the constraint rejected the second insert.
+- **Failures on purpose.** The mock ERP refuses 10% of calls before saving and answers 5% too slowly after saving
+  (4 s, longer than the worker's 2 s wait), so both kinds of failure happen in every run.
+- **Retries you didn't build.** Supabase's logs showed one HTTP request from the worker reaching the database as
+  six failed attempts: the API gateway retried failed calls on its own. That is why "safe to repeat" has to be a
+  property of the receiving call, not a promise from the caller.
+- **Detection at the edges.** Systems beyond the ERP (a supplier over EDI, a bank) may not honor the key, so a
+  reconciliation check follows the request number onto ERP records, POs and invoices and flags any doubles.
+
+## Three-way match with unit conversion
+
+Each invoice line is compared with its PO line and everything received against it, after converting all three to
+base units (eaches) with `uom_conversions`. The first check that applies sets the reason code:
+
+| Order | Check | Reason code | Exception? |
+| --- | --- | --- | --- |
+| 1 | Same supplier sent this invoice number before | `DUP_INVOICE` | Yes |
+| 2 | Nothing received yet | `NO_RECEIPT` | Yes |
+| 3 | A unit can't be converted | `UOM_NO_CONVERSION` | Yes |
+| 4 | This line plus earlier invoices on the PO line bill more than was received | `QTY_OVER_RECEIPT` | Yes |
+| 5 | Price per each more than 2% from the PO | `PRICE_VAR` | Yes |
+| 6 | Units differed, matched after conversion | `UOM_CONVERTED` | No |
+| 7 | Units the same, matched | `MATCHED` | No |
+
+The match also runs **without** conversion, as a matcher that can only compare like with like. The lines that are
+exceptions without conversion but not with it are the **false exceptions avoided**. Only the run with conversion
+creates work for the AP Clerk.
+
 ## Key design decisions
 
 | Decision | Why | Trade-off |
@@ -115,3 +166,12 @@ is skipped (someone responded), but the 15-minute On-Call page still fires.
 | Lock the form after submit, plus a possible-duplicate warning | A key only stops the *same* submission; a person pressing Submit again is a *new* submission, so it needs its own guard | A nurse with a genuine second need confirms with one tick |
 | Par warning, not a block | A nurse may have a real reason (a patient surge) | Relies on review instead of prevention |
 | Simulation clock setting | Demos can run a 15-minute escalation in 15 seconds | Must be reset to real time after a demo |
+| Outbox and worker, not a call inside the save | Saving a request never waits on, or fails because of, the ERP | The ERP number appears a few seconds later instead of instantly |
+| Idempotency key from the request record; unique constraint in the ERP | Retries by the worker, a gateway or an agent can't create a second order | One unique index; the lookup alone isn't enough under concurrency |
+| Treat "no reply" as failure and retry | The caller can't tell a lost reply from a lost call; the key makes guessing unnecessary | Some retries are wasted on calls that had succeeded |
+| ERP function opened to the server-side key only | The public API stays locked; only the worker can call the ERP | The worker needs a secret key, kept in `.env` or host secrets |
+| Worker runs inside the app | No extra server for the demo | Pauses while the free host sleeps; production runs it as its own service |
+| Convert to base units before matching | "1 BX" and "100 EA" are the same goods and money | Depends on correct packaging data; unconvertible units go to a person |
+| Cumulative billed-vs-received check | Catches the same goods billed twice under different invoice numbers | Partial deliveries must be received before later invoices pass |
+| Approving an exception needs a reason | Paying an invoice that failed matching is the riskiest AP decision; auditors ask why | One more field for the clerk |
+| Call-center comparison as a what-if model | There is no real call-center data, so the dashboard shows real system numbers plus a model with stated assumptions | The model illustrates, it doesn't prove |

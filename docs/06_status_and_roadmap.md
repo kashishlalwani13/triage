@@ -14,16 +14,18 @@ demo only after it's tested.
 | Request page | Direct and call-center paths, live cost and par check, duplicate-proof submit, live unit list |
 | Supply board | Role-based queues and actions, enforced in the database, with row locking |
 | Hosting and security | Live demo; public database API locked; error details hidden from visitors |
+| Mock ERP integration | Outbox worker sends approved requests over HTTPS with an idempotency key; retries 1 s, 2 s, 4 s; error queue; ERP number shown live. Proof run: 100 requests, 0 duplicates |
+| Three-way match | Invoice, PO and receipt compared in base units; seven reason codes; cumulative over-billing check; run with and without conversion: 24 vs 39 exceptions, 15 false exceptions avoided |
+| AP exceptions page | AP Clerk approves (with a reason), holds or rejects, with an audit trail |
+| Dashboard | Invoice control, ERP integration health, requests by path, STAT share by unit, call-center what-if model |
 
 ## Next
 
-| Piece | What it will deliver |
+| Piece | What it would deliver |
 | --- | --- |
-| **Mock ERP integration** | Approved requests sent over a real HTTP call to a mock ERP. Same key twice returns the existing record. Configurable failure rate (15%) to prove retries (1 s, 2 s, 4 s), then an error queue. Status flows back to the nurse live |
-| **UOM-aware three-way match** | Invoice, PO and receipt converted to base units before comparing. Price tolerance 2%; billed ≤ received. Reason codes: `UOM_CONVERTED`, `UOM_NO_CONVERSION`, `PRICE_VAR`, `QTY_OVER_RECEIPT`, `NO_RECEIPT`, `DUP_INVOICE` |
-| **AP exceptions page** | AP Clerk approves, holds or rejects exceptions, with history |
-| **Dashboards** | Direct vs call-center path; false exceptions avoided by unit conversion (match run with and without conversion); STAT overuse by unit |
-| **Results write-up** | Numbers taken only from running the system |
+| Credit notes and partial receipts over time | Held invoices released automatically when the missing receipt or credit arrives |
+| Error-queue screen | Retry or resolve integration errors from the app instead of SQL |
+| Real login | Single sign-on with roles from the identity provider |
 
 ## Known limits (and what production would do)
 
@@ -34,3 +36,6 @@ demo only after it's tested.
 | The app connects as the database owner | A dedicated app role with only the permissions it needs |
 | Escalation checks every 10 seconds | Fine for minute-level targets; a paging service would add delivery and acknowledgment tracking |
 | Synthetic prices, units and requests | Real item master, par data and transactions |
+| The ERP worker runs inside the app and pauses while the free host sleeps | A separate always-on worker service, with alerting on the error queue |
+| The ERP is a mock function in the same database | A real ERP's API, which must honor the idempotency key (or be reconciled after the fact) |
+| Purchasing documents are synthetic, one line per PO | Real POs, receipts and invoices from the ERP and suppliers |

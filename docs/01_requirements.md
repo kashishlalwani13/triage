@@ -28,7 +28,7 @@ Triage is an open-source **reference build and simulation**. It is not a product
 | **Dispatch** | Picks and delivers stock items. First to be paged for STAT (escalation level 1) |
 | **Buyer** | Approves large Regular requests, expedites supplier orders, reviews STAT afterward (level 2) |
 | **On-Call Supply Chain Administrator** | After-hours and final escalation (level 3) |
-| **AP Clerk** | Works invoice match exceptions (planned) |
+| **AP Clerk** | Works invoice match exceptions: approve (with a reason), hold or reject |
 
 There is no login in the prototype. A role switcher in the sidebar sets the current role, and that role is
 recorded on every action.
@@ -47,20 +47,21 @@ recorded on every action.
 | F8 | Warn (don't block) when the quantity requested plus on hand would exceed the unit's **par level** | Complete |
 | F9 | Each role sees only the actions it may take, and the database refuses anything else | Complete |
 | F9a | Warn (don't block) when the same unit already has an open request for the same item, size and type from the last **30 min** | Complete |
-| F10 | Send approved requests to a **mock ERP** with an idempotency key, retrying failures (1 s, 2 s, 4 s) and queuing what still fails | In progress |
-| F11 | **Three-way match** invoice, PO and receipt after converting to base units, with reason codes | Planned |
-| F12 | Dashboards: direct vs call-center path, false exceptions avoided by unit-of-measure conversion, STAT overuse by unit (over 20%) | Planned |
+| F10 | Send approved requests to a **mock ERP** with an idempotency key, retrying failures (1 s, 2 s, 4 s) and queuing what still fails. A retry after a lost reply must return the existing ERP record, never a second one | Complete |
+| F11 | **Three-way match** invoice, PO and receipt after converting to base units, with reason codes. Billing is checked cumulatively, so the same goods billed again under a new invoice number are caught | Complete |
+| F12 | Dashboards: false exceptions avoided by unit-of-measure conversion, ERP integration health, requests by path, STAT overuse by unit (over 20%), and a call-center what-if model | Complete |
+| F13 | AP Clerk approves, holds or rejects each exception. Approving needs a written reason. Every decision is logged | Complete |
 
 ## Non-functional requirements
 
 | Requirement | How Triage meets it |
 | --- | --- |
-| **No duplicates** | Every request carries an idempotency key, unique in the database, so the same submission can't be saved twice. The form locks after a submit. A new request for the same thing as an open one from the last 30 minutes triggers a "possible duplicate" warning |
+| **No duplicates** | Every request carries an idempotency key, unique in the database, so the same submission can't be saved twice. The form locks after a submit. A new request for the same thing as an open one from the last 30 minutes triggers a "possible duplicate" warning. The same key goes to the ERP on every retry, and the ERP's unique constraint on it means a retry can never create a second order. A reconciliation check flags any request with more than one ERP record, PO or invoice |
 | **Auditability** | Every change is written to an append-only history (`request_events`) with the role that made it. Every page is logged |
 | **Rules in one place** | Business rules live in the database, so the screen, tests and any future client all follow the same rules |
 | **Configurable** | Limits, targets and timings are in one rule book (`config/settings.yaml`). They are design choices, not hospital standards |
 | **Always-on escalation** | The escalation check runs on a schedule inside the database, not on anyone's laptop |
-| **Security** | The database's public web API is locked: row-level security on every table, and API roles have no access |
+| **Security** | The database's public web API is locked: row-level security on every table, and API roles have no access. The one mock ERP function is opened to the server-side secret key only |
 | **Honest data** | Device data is real FDA GUDID data. Everything else is synthetic and labeled that way on every page |
 
 ## Out of scope

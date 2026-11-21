@@ -13,12 +13,15 @@ without knowing the code.
 | **Fixed moments** | Requests stamped at a known weekday morning or Saturday night, to test business hours | Routing and paging |
 | **Negative test** | Try something that must be refused, and pass only if the database refuses it | Dispatch trying to approve |
 | **Re-runnable** | Each script deletes its own earlier test rows first | All |
+| **Forced outcomes** | A test-only switch makes the mock ERP fail, answer slowly or succeed on demand | ERP integration |
+| **Real path, real numbers** | 100 synthetic requests sent through the real HTTP call, then counted with SQL | ERP integration |
+| **Planted situations** | Synthetic invoices built to show known problems; the matcher must find them from the documents alone | Three-way match |
 
 Run any test with `python src/run_sql.py sql/tests/<file>.sql`.
 
 ## Results
 
-Run on 2026-11-17 against the demo database. **25 of 25 checks passed** across four test suites.
+Run between 2026-11-17 and 2026-11-21 against the demo database. **41 of 41 checks passed** across six test suites.
 
 ### Request rules: routing, approval, first page (`test_request_rules.sql`)
 
@@ -83,6 +86,83 @@ request, because each new form gets a new idempotency key. The fix was two guard
 and this possible-duplicate warning). Finding a gap by testing, fixing it, and adding a test for it is the loop
 every piece follows.
 
+### Mock ERP (`test_mock_erp.sql`)
+
+| Step | Check | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| 1 | New key: a new ERP record is created | created | created | Pass |
+| 2 | Same key again: the same ERP number comes back | same number | same number | Pass |
+| 3 | ERP unavailable: error raised | error | error | Pass |
+| 4 | ERP unavailable: nothing saved | 0 records | 0 records | Pass |
+| 5 | Retry after a lost reply: existing record returned | already existed | already existed | Pass |
+| 6 | Ticket numbers used twice: one record each | 0 duplicates | 0 duplicates | Pass |
+
+### ERP integration proof run (`src/integration_proof.py`)
+
+100 synthetic Regular requests were sent through the real worker and HTTP path, with the mock ERP failing on
+purpose, then counted. The requests were removed afterwards.
+
+| Measure | Result |
+| --- | --- |
+| Requests sent to the ERP | 100 of 100 |
+| HTTP calls (first tries + retries) | 105 |
+| Calls with no reply within 2 s | 5 |
+| Retries where the ERP already had the record | 3 |
+| Moved to the error queue | 0 |
+| **Requests with more than one ERP record** | **0** |
+
+`sql/checks/erp_reconciliation.sql` found no request with more than one ERP record, PO or invoice.
+
+**What the run revealed.** At a 10% failure rate, the worker saw no "unavailable" errors at all. A probe
+(`src/erp_probe.py`) showed a forced failure took about twice as long as a success, and Supabase's Postgres logs
+showed one HTTP request from the worker arriving as six failed attempts: the API gateway retried failed calls before
+answering, so most failures never reached the worker. Of the 5 timeouts, 3 were slow replies where the ERP had
+saved the order (the retry got it back). The other 2 most likely came from those gateway retries running past the
+2-second wait, with nothing saved, so the retry created the order once. No duplicates either way. On the first
+request of an earlier run, the retry arrived while the first save was still finishing: the lookup missed it, the
+unique constraint rejected the second insert, and the existing order (REQ-000003) came back. That's why order
+number REQ-000004 was skipped.
+
+### Three-way match (`test_three_way_match.sql`)
+
+Ten hand-built invoice lines on one real boxed item (PO: 2 BX), each checked with and without unit conversion.
+
+| Step | Case | With conversion | Without | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Billed exactly as ordered | MATCHED | MATCHED | Pass |
+| 2 | Billed in eaches: same goods, same money | UOM_CONVERTED | UOM_NO_CONVERSION | Pass |
+| 3 | Price 5% over the PO | PRICE_VAR | PRICE_VAR | Pass |
+| 4 | Price 1% over (within the 2% tolerance) | MATCHED | MATCHED | Pass |
+| 5 | Billed 2 BX, dock received 1 BX | QTY_OVER_RECEIPT | QTY_OVER_RECEIPT | Pass |
+| 6 | Billed before anything was received | NO_RECEIPT | NO_RECEIPT | Pass |
+| 7 | Same invoice number sent twice | DUP_INVOICE | DUP_INVOICE | Pass |
+| 8 | Billed in DZ, a unit with no conversion | UOM_NO_CONVERSION | UOM_NO_CONVERSION | Pass |
+| 9 | Dock counted in eaches, billed in boxes | MATCHED | UOM_NO_CONVERSION | Pass |
+| 10 | Same goods billed again, new invoice number | QTY_OVER_RECEIPT | QTY_OVER_RECEIPT | Pass |
+
+Case 10 was added after spotting a gap: the per-line check would have paid the same goods twice if a supplier's
+system re-billed them under a new invoice number. The over-receipt check now counts everything already billed on
+the PO line.
+
+### Three-way match on synthetic purchasing data (`sql/checks/match_summary.sql`)
+
+`src/simulate_procurement.py` created 60 synthetic purchase orders (64 invoices) for real FDA devices in boxes or
+cases, with a fixed seed. Each invoice was built to show one situation, which the matcher never sees.
+
+| Reason | Planted | With conversion | Without conversion |
+| --- | --- | --- | --- |
+| MATCHED | 21 clean + 4 first copies of duplicates | 25 | 25 |
+| UOM_CONVERTED | 15 billed in eaches | 15 | 0 |
+| UOM_NO_CONVERSION | 3 billed in DZ | 3 | 18 |
+| PRICE_VAR | 6 | 6 | 6 |
+| QTY_OVER_RECEIPT | 6 | 6 | 6 |
+| NO_RECEIPT | 5 | 5 | 5 |
+| DUP_INVOICE | 4 | 4 | 4 |
+| **Exceptions** | | **24** | **39** |
+
+Every planted situation was found. Unit conversion avoided **15 false exceptions**: invoices that would have been
+held only because the supplier billed in eaches against a PO in boxes or cases.
+
 ## Data checks
 
 Row counts after the build (`sql/checks/row_counts.sql`), same run:
@@ -94,7 +174,7 @@ Row counts after the build (`sql/checks/row_counts.sql`), same run:
 | Unit-of-measure conversions | 565 | Built from GUDID packaging |
 | Par levels | 120 | Synthetic |
 | Units / suppliers | 4 / 3 | Synthetic |
-| Rule book settings | 18 | Design choices |
+| Rule book settings | 33 | Design choices |
 
 Other checks in `sql/checks/`: settings in force, routing decisions with reasons, unit-of-measure examples, and
 the escalation job's recent runs (`cron_runs.sql`).
@@ -104,8 +184,6 @@ the escalation job's recent runs (`cron_runs.sql`).
 - **Scheduled escalation:** `cron_runs.sql` showed the job running every 10 seconds with status *succeeded*.
 - **Database lock:** `security.sql` showed row-level security on for all 22 tables and no read access for the
   public API role.
-
-## Not yet tested (because not yet built)
-
-Mock ERP integration (idempotency, retries, error queue) and the three-way match will each get the same style of
-expected-vs-actual test when they're built.
+- **AP rules:** approving an exception without a reason is refused by the database; with a reason it is recorded
+  in `exception_actions` (checked by hand in the app).
+- **Pages:** every page renders without errors in Streamlit's test runner.
