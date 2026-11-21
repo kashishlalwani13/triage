@@ -45,6 +45,11 @@ integration:
 matching:
   price_tolerance_share: 0.02   # invoice price per each may differ from the PO by up to 2%
 
+call_center_model:   # starting values for the dashboard's what-if model. ASSUMPTIONS for illustration, not measurements.
+  requests_per_day: 40      # supply requests a hospital phones in per day
+  queue_wait_min: 5         # minutes a nurse waits on hold before an agent answers
+  entry_min: 3              # minutes the nurse spends dictating while the agent types the order
+
 procurement_sim:   # SYNTHETIC purchasing data made by src/simulate_procurement.py, to exercise the three-way match
   purchase_orders: 60
   seed: 7              # fixed, so every run produces the same data and the same results

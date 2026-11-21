@@ -42,8 +42,22 @@ PILLS = {
     "ON_TRACK": (P["leaf_soft"], P["leaf"]),
     "AT_RISK": (P["gold_soft"], "#6b4a1e"),
     "BREACHED": (P["burgundy"], "#fffaf7"),
+    # Invoice match: exception status and reason codes.
+    "OPEN": (P["gold_soft"], "#6b4a1e"),
+    "HELD": (P["blush"], P["burgundy"]),
+    "PRICE_VAR": (P["burgundy"], "#fffaf7"),
+    "QTY_OVER_RECEIPT": (P["burgundy"], "#fffaf7"),
+    "DUP_INVOICE": (P["burgundy"], "#fffaf7"),
+    "NO_RECEIPT": (P["gold"], P["deep"]),
+    "UOM_NO_CONVERSION": (P["gold"], P["deep"]),
+    "UOM_CONVERTED": (P["leaf_soft"], P["leaf"]),
+    "MATCHED": (P["leaf"], "#fffaf7"),
 }
-PILL_LABELS = {"ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached"}
+PILL_LABELS = {
+    "ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached",
+    "PRICE_VAR": "Price variance", "QTY_OVER_RECEIPT": "Billed over receipt", "DUP_INVOICE": "Duplicate invoice",
+    "NO_RECEIPT": "No receipt", "UOM_NO_CONVERSION": "Unit not convertible", "UOM_CONVERTED": "Matched after conversion",
+}
 
 CSS = f"""
 <style>

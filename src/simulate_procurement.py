@@ -44,7 +44,7 @@ def delete_previous_simulation(conn) -> None:
 
 
 def orderable_items(conn) -> list[tuple]:
-    """Items with a real box or case size and a price: (item_id, supplier_id, uom, base_units_per_uom, price_per_each)."""
+    """Items with a sensible real box or case size and a price: (item_id, supplier_id, uom, base_units_per_uom, price_per_each)."""
     return conn.execute(
         """
         select i.item_id, coalesce(i.default_supplier_id, (select min(supplier_id) from suppliers)),
@@ -52,6 +52,10 @@ def orderable_items(conn) -> list[tuple]:
         from items i
         join uom_conversions c on c.item_id = i.item_id
         where c.uom in ('BX', 'CS') and i.unit_price > 0
+          -- Order only sensible pack sizes. Some real GUDID records list unusual packaging (a "case" of 240,000
+          -- syringes, or of 10 gloves): real manufacturer data, left untouched, but odd next to synthetic prices.
+          and c.base_units_per_uom between 10 and 5000
+          and i.unit_price * c.base_units_per_uom between 5 and 5000
         order by i.item_id, c.uom
         """
     ).fetchall()

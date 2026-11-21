@@ -37,8 +37,10 @@ TILES = [
      "pages/1_Nurse_Request.py", ":material/add_shopping_cart:"),
     ("Supply board", "Dispatch, Buyer and On-Call work their queue. Buttons follow database rules.",
      "pages/2_Board.py", ":material/view_kanban:"),
-    ("ERP integration", "Approved requests sent to a mock ERP: no duplicates, retries on failure.", None, None),
-    ("Invoice match", "Three-way match after unit-of-measure conversion (1 BX = 10 EA).", None, None),
+    ("Invoice match", "Three-way match after unit conversion, so 1 BX and 100 EA match. AP Clerk works exceptions.",
+     "pages/3_AP_Exceptions.py", ":material/receipt_long:"),
+    ("Dashboard", "False exceptions avoided, ERP retries without duplicates, STAT use by unit.",
+     "pages/4_Dashboard.py", ":material/monitoring:"),
 ]
 for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
     with column.container(border=True, height=190):
@@ -48,7 +50,7 @@ for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
         if page:
             st.page_link(page, label=f"Open {name.lower()}", icon=icon)
 
-st.page_link("pages/3_Documentation.py", label="Documentation: requirements, design, testing, deployment, roadmap",
+st.page_link("pages/5_Documentation.py", label="Documentation: requirements, design, testing, deployment, roadmap",
              icon=":material/description:")
 
 # ---------- Guided tour ----------
