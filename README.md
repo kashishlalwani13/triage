@@ -111,8 +111,7 @@ simulation, not a product in use at any hospital.
 
 Designed by **Kashish Lalwani**: the problem, the workflow, the rules, the integration and matching approach, and
 every design decision. Built with **[Claude Code](https://claude.com/claude-code)** (Anthropic) as an AI pair
-programmer that wrote much of the code, with each piece run, tested against the database and reviewed before
-moving on. The tests and the numbers above come from running it.
+programmer. The tests and the numbers above come from running it.
 
 ## Contributing
 
