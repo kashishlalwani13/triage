@@ -15,6 +15,10 @@ language sql stable as $$
         when 'SENT'    then (select l.erp_number from integration_log l
                              where l.request_id = r.request_id and l.succeeded
                              order by l.log_id desc limit 1)
+                            -- non-stock requests also show the purchase order the ERP created
+                            || coalesce(' · ' || (select p.po_number from erp_requisitions e
+                                                   join purchase_orders p on p.erp_req_id = e.erp_req_id
+                                                   where e.request_id = r.request_id limit 1), '')
         when 'SENDING' then 'Sending'
         when 'FAILED'  then 'Failed: in error queue'
         else case when r.status = 'PENDING_APPROVAL'          then 'After approval'

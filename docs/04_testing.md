@@ -16,12 +16,15 @@ without knowing the code.
 | **Forced outcomes** | A test-only switch makes the mock ERP fail, answer slowly or succeed on demand | ERP integration |
 | **Real path, real numbers** | 100 synthetic requests sent through the real HTTP call, then counted with SQL | ERP integration |
 | **Planted situations** | Synthetic invoices built to show known problems; the matcher must find them from the documents alone | Three-way match |
+| **Same random draws** | Each simulated request gets the same fulfilment time on both paths, so differences come only from the phone step | Path simulation |
+| **Fresh database** | The one-command setup run against a brand-new, empty Supabase project, then every test run there | Setup |
 
 Run any test with `python src/run_sql.py sql/tests/<file>.sql`.
 
 ## Results
 
-Run between 2026-11-17 and 2026-11-21 against the demo database. **41 of 41 checks passed** across six test suites.
+Run between 2026-11-17 and 2026-11-22. **53 of 53 checks passed** across seven test suites, first against the demo
+database and then, on 2026-11-22, against a brand-new Supabase project built with `src/setup_database.py`.
 
 ### Request rules: routing, approval, first page (`test_request_rules.sql`)
 
@@ -125,7 +128,9 @@ number REQ-000004 was skipped.
 
 ### Three-way match (`test_three_way_match.sql`)
 
-Ten hand-built invoice lines on one real boxed item (PO: 2 BX), each checked with and without unit conversion.
+Eleven hand-built invoice lines on one real boxed item (PO: 2 BX), each checked with and without unit conversion.
+No match is run by hand: every result comes from the triggers that match an invoice line when it arrives and again
+when goods are received.
 
 | Step | Case | With conversion | Without | Result |
 | --- | --- | --- | --- | --- |
@@ -139,10 +144,30 @@ Ten hand-built invoice lines on one real boxed item (PO: 2 BX), each checked wit
 | 8 | Billed in DZ, a unit with no conversion | UOM_NO_CONVERSION | UOM_NO_CONVERSION | Pass |
 | 9 | Dock counted in eaches, billed in boxes | MATCHED | UOM_NO_CONVERSION | Pass |
 | 10 | Same goods billed again, new invoice number | QTY_OVER_RECEIPT | QTY_OVER_RECEIPT | Pass |
+| 11 | Invoice arrives before the goods, then the goods arrive | MATCHED | MATCHED | Pass |
+| 12 | Case 11's exception: held as no receipt, then released | HELD: NO_RECEIPT → APPROVED by SYSTEM | | Pass |
 
 Case 10 was added after spotting a gap: the per-line check would have paid the same goods twice if a supplier's
 system re-billed them under a new invoice number. The over-receipt check now counts everything already billed on
-the PO line.
+the PO line. Cases 11 and 12 prove the order of documents doesn't matter: an invoice that arrives first is held,
+and released by the system, with a logged reason, the moment the goods are received.
+
+### AP Clerk rules (`test_ap_actions.sql`)
+
+One invoice billed 5% over its PO price, so the matcher files a PRICE_VAR exception, then walked through the rules.
+
+| Step | Check | Expected | Result |
+| --- | --- | --- | --- |
+| 1 | Exception filed by the matcher | OPEN: PRICE_VAR | Pass |
+| 2 | Buttons the AP Clerk sees | Approve, Hold, Reject | Pass |
+| 3 | Buttons a Nurse sees | none | Pass |
+| 4 | Nurse calls the approve function directly | refused | Pass |
+| 5 | AP Clerk approves without a reason | refused | Pass |
+| 6 | AP Clerk holds it | HELD | Pass |
+| 7 | Buttons on a held exception | Approve, Reject | Pass |
+| 8 | AP Clerk approves with a reason | APPROVED | Pass |
+| 9 | Buttons after approval | none | Pass |
+| 10 | Audit trail | HOLD by AP_CLERK, APPROVE by AP_CLERK | Pass |
 
 ### Three-way match on synthetic purchasing data (`sql/checks/match_summary.sql`)
 
@@ -161,11 +186,35 @@ cases, with a fixed seed. Each invoice was built to show one situation, which th
 | **Exceptions** | | **24** | **39** |
 
 Every planted situation was found. Unit conversion avoided **15 false exceptions**: invoices that would have been
-held only because the supplier billed in eaches against a PO in boxes or cases.
+held only because the supplier billed in eaches against a PO in boxes or cases. Their invoice value, money that
+would have been held although the goods and price were right, was **$7,588.85**. The fresh project built on
+2026-11-22 produced exactly the same numbers, because the simulator uses a fixed seed.
+
+### Direct vs call-center paths, simulated (`sql/checks/path_comparison.sql`)
+
+`src/call_center_sim.py` simulated one week of synthetic requests (120 a day, fixed seed) and sent each one
+through both paths. The phone path has a queue (3 agents in business hours, 1 after hours, STAT answered first),
+a 3–6 minute call and small entry-error rates, all assumptions in `config/settings.yaml`. The direct path's time
+in the system is measured from this system's own integration log. Each request gets the same fulfilment time on
+both paths.
+
+| Type | Path | Requests | Median min to ERP | Target met | Item or unit error | Any error |
+| --- | --- | --- | --- | --- | --- | --- |
+| STAT | Direct | 115 | 1.6 | 100.0% | 0.0% | 0.0% |
+| STAT | Call center | 115 | 4.8 | 98.3% | 2.6% | 3.5% |
+| Emergency | Direct | 231 | 1.6 | 100.0% | 0.0% | 1.3% |
+| Emergency | Call center | 231 | 4.7 | 100.0% | 5.2% | 6.9% |
+| Regular | Direct | 494 | 1.6 | 100.0% | 0.0% | 0.6% |
+| Regular | Call center | 494 | 4.7 | 100.0% | 5.3% | 6.3% |
+
+The honest reading: a few minutes saved rarely changes whether a target is met. The bigger difference is accuracy.
+On the direct path the form offers only catalog items and their real package sizes, so item and unit errors are
+zero; the remaining direct errors are wrong quantities. This is a simulation with stated assumptions, not a
+measurement.
 
 ## Data checks
 
-Row counts after the build (`sql/checks/row_counts.sql`), same run:
+Row counts on the fresh project right after `src/setup_database.py` (`sql/checks/row_counts.sql`), 2026-11-22:
 
 | Data | Rows | Source |
 | --- | --- | --- |
@@ -174,7 +223,10 @@ Row counts after the build (`sql/checks/row_counts.sql`), same run:
 | Unit-of-measure conversions | 565 | Built from GUDID packaging |
 | Par levels | 120 | Synthetic |
 | Units / suppliers | 4 / 3 | Synthetic |
-| Rule book settings | 33 | Design choices |
+| Rule book settings | 47 | Design choices |
+| Purchase orders / receipts / invoices | 60 / 55 / 64 | Synthetic |
+| Match results (both ways) / exceptions | 128 / 24 | From the matcher |
+| Path simulation rows | 1,680 (840 requests × 2 paths) | Synthetic |
 
 Other checks in `sql/checks/`: settings in force, routing decisions with reasons, unit-of-measure examples, and
 the escalation job's recent runs (`cron_runs.sql`).
@@ -182,8 +234,11 @@ the escalation job's recent runs (`cron_runs.sql`).
 ## Also verified
 
 - **Scheduled escalation:** `cron_runs.sql` showed the job running every 10 seconds with status *succeeded*.
-- **Database lock:** `security.sql` showed row-level security on for all 22 tables and no read access for the
-  public API role.
-- **AP rules:** approving an exception without a reason is refused by the database; with a reason it is recorded
-  in `exception_actions` (checked by hand in the app).
+- **Database lock:** `sql/checks/security_lock.sql` showed row-level security on for all 23 tables and no read
+  access for the public API role, on both the demo and the fresh project.
+- **One-command setup:** `src/setup_database.py` built the fresh project in 67 seconds, all 17 steps, and every
+  test suite then passed there.
+- **End to end:** with `simulate_procurement.py --stream`, POs created from nurses' requests (PO-0000xx) were
+  delivered and invoiced, matched on arrival, and late deliveries released held invoices automatically.
+  `erp_reconciliation.sql` still found no request with more than one ERP record, PO or invoice.
 - **Pages:** every page renders without errors in Streamlit's test runner.

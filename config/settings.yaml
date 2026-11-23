@@ -45,10 +45,24 @@ integration:
 matching:
   price_tolerance_share: 0.02   # invoice price per each may differ from the PO by up to 2%
 
-call_center_model:   # starting values for the dashboard's what-if model. ASSUMPTIONS for illustration, not measurements.
-  requests_per_day: 40      # supply requests a hospital phones in per day
-  queue_wait_min: 5         # minutes a nurse waits on hold before an agent answers
-  entry_min: 3              # minutes the nurse spends dictating while the agent types the order
+call_center_sim:   # src/call_center_sim.py: the same week of requests through both paths. ASSUMPTIONS, not measurements.
+  seed: 11
+  days: 7
+  requests_per_day: 120
+  business_hours_share: 0.70      # share of requests made during business hours
+  type_mix: {stat: 0.15, emergency_replenishment: 0.25, regular: 0.60}
+  agents_business_hours: 3        # agents answering the phone on weekdays 07:00-17:00
+  agents_after_hours: 1
+  call_handle_min: [3, 6]         # minutes an agent spends on one call, listening and typing (random in range)
+  direct_entry_min: [1, 2]        # minutes a nurse spends filling in the form
+  error_rates:                    # share of requests entered wrongly
+    wrong_item: 0.02              # phone only: the direct form picks from the catalog
+    wrong_uom: 0.03               # phone only: the direct form offers only the item's real units
+    wrong_quantity: 0.01          # both paths: anyone can mistype a number
+  fulfil_min:                     # minutes from "in the system" to delivered, same draw for both paths
+    stat: [5, 25]
+    emergency_replenishment: [30, 110]
+    regular: [60, 1300]
 
 procurement_sim:   # SYNTHETIC purchasing data made by src/simulate_procurement.py, to exercise the three-way match
   purchase_orders: 60

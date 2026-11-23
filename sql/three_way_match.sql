@@ -17,7 +17,10 @@
 --   UOM_CONVERTED      matched, but only after converting units: NOT an exception
 --   MATCHED            matched, same units
 
-create or replace function run_three_way_match(p_normalized boolean) returns integer
+-- p_invoice_line_id: match just that line (used by the triggers below); null = every line.
+drop function if exists run_three_way_match(boolean);   -- older one-argument version
+create or replace function run_three_way_match(p_normalized boolean, p_invoice_line_id bigint default null)
+returns integer
 language plpgsql as $$
 declare
     tolerance  numeric := setting('matching.price_tolerance_share')::numeric;
@@ -76,6 +79,7 @@ begin
                          and earlier.invoice_id < f.invoice_id) as seen_before
         from factors f
         join received r using (invoice_line_id)
+        where p_invoice_line_id is null or f.invoice_line_id = p_invoice_line_id
     ),
     decided as (
         select c.*,
@@ -107,21 +111,73 @@ begin
     )
     select count(*) into line_count from saved;
 
-    -- Only the real (normalized) run creates work for the AP Clerk. The other run exists only for comparison.
+    -- Only the real (normalized) run creates or clears work for the AP Clerk. The other run is only for comparison.
     if p_normalized then
+        -- New exceptions go to the AP queue. An exception still waiting (OPEN or HELD) takes the latest reason,
+        -- e.g. NO_RECEIPT becomes QTY_OVER_RECEIPT once a short delivery arrives.
         insert into exceptions (match_id, reason_code, amount_on_hold)
         select m.match_id, m.reason_code, round(il.quantity * il.unit_price, 2)
         from match_results m
         join invoice_lines il using (invoice_line_id)
         where m.normalized and m.is_exception
-        on conflict (match_id) do nothing;
+          and (p_invoice_line_id is null or m.invoice_line_id = p_invoice_line_id)
+        on conflict (match_id) do update set reason_code = excluded.reason_code
+        where exceptions.status in ('OPEN', 'HELD');
+
+        -- Waiting exceptions that now match (e.g. the missing receipt arrived) are released automatically,
+        -- with a SYSTEM entry in the audit trail.
+        with released as (
+            update exceptions e set status = 'APPROVED'
+            from match_results m
+            where m.match_id = e.match_id and m.normalized and not m.is_exception
+              and e.status in ('OPEN', 'HELD')
+              and (p_invoice_line_id is null or m.invoice_line_id = p_invoice_line_id)
+            returning e.exception_id, m.reason_code
+        )
+        insert into exception_actions (exception_id, action, actor_role, note)
+        select exception_id, 'APPROVE', 'SYSTEM', 'Released automatically: now matches (' || reason_code || ')'
+        from released;
     end if;
 
     return line_count;
 end;
 $$;
 
-revoke execute on function run_three_way_match(boolean) from public, anon, authenticated;
+revoke execute on function run_three_way_match(boolean, bigint) from public, anon, authenticated;
+
+
+-- Match automatically, the way an AP system does: every new invoice line is matched the moment it arrives...
+create or replace function match_new_invoice_line() returns trigger
+language plpgsql as $$
+begin
+    perform run_three_way_match(true,  new.invoice_line_id);
+    perform run_three_way_match(false, new.invoice_line_id);
+    return null;
+end $$;
+
+drop trigger if exists match_on_invoice_line on invoice_lines;
+create trigger match_on_invoice_line after insert on invoice_lines
+for each row execute function match_new_invoice_line();
+
+-- ...and when goods arrive, every invoice line on that PO line is matched again, so an invoice waiting for its
+-- receipt is released (or its reason updated) without anyone pressing a button.
+create or replace function rematch_after_receipt() returns trigger
+language plpgsql as $$
+declare
+    line record;
+begin
+    for line in select invoice_line_id from invoice_lines where po_line_id = new.po_line_id order by invoice_line_id loop
+        perform run_three_way_match(true,  line.invoice_line_id);
+        perform run_three_way_match(false, line.invoice_line_id);
+    end loop;
+    return null;
+end $$;
+
+drop trigger if exists rematch_on_receipt_line on receipt_lines;
+create trigger rematch_on_receipt_line after insert on receipt_lines
+for each row execute function rematch_after_receipt();
+
+revoke execute on function match_new_invoice_line(), rematch_after_receipt() from public, anon, authenticated;
 
 -- Run both ways and compare.
 select run_three_way_match(true)  as lines_matched_with_conversion,

@@ -13,6 +13,33 @@
 -- ERP order numbers come from their own counter, like a real ERP's document numbering.
 create sequence if not exists mock_erp_number_seq;
 
+-- A non-stock requisition becomes a purchase order to the item's supplier, the way ERPs auto-create POs for
+-- catalog items with a set supplier. Stock items get no PO: the storeroom picks them. The PO keeps the requisition's
+-- id, so an invoice can be traced back to the nurse's request. PO-000120 belongs to REQ-000120.
+create or replace function mock_erp_create_po(p_erp_req_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+    v_po bigint;
+begin
+    insert into purchase_orders (po_number, supplier_id, erp_req_id)
+    select 'PO-' || substr(e.erp_number, 5), coalesce(i.default_supplier_id, (select min(supplier_id) from suppliers)),
+           e.erp_req_id
+    from erp_requisitions e join items i on i.item_id = e.item_id
+    where e.erp_req_id = p_erp_req_id and i.item_type = 'NON_STOCK'
+    on conflict (po_number) do nothing
+    returning po_id into v_po;
+
+    if v_po is not null then   -- price per ordered unit = price per each x eaches in that unit
+        insert into po_lines (po_id, line_number, item_id, quantity, uom, unit_price)
+        select v_po, 1, e.item_id, e.quantity, e.uom, round(coalesce(i.unit_price, 0) * c.base_units_per_uom, 4)
+        from erp_requisitions e
+        join items i on i.item_id = e.item_id
+        join uom_conversions c on c.item_id = e.item_id and c.uom = e.uom
+        where e.erp_req_id = p_erp_req_id;
+    end if;
+end $$;
+revoke execute on function mock_erp_create_po(bigint) from public, anon, authenticated;
+
 create or replace function mock_erp_create_requisition(
     p_idempotency_key uuid,
     p_request_id      bigint,
@@ -55,6 +82,9 @@ begin
         values (new_number, p_idempotency_key, p_request_id, p_item_id, p_quantity, p_uom)
         on conflict (idempotency_key) do nothing;
         select * into existing from erp_requisitions where idempotency_key = p_idempotency_key;
+        if existing.erp_number = new_number then   -- this call created the record, so create its PO (once)
+            perform mock_erp_create_po(existing.erp_req_id);
+        end if;
     end if;
 
     -- 3. "Reply lost": the record is saved, but we answer later than the worker is willing to wait.
@@ -72,6 +102,11 @@ $$;
 -- Open exactly one door: only the server-side key (service_role) may call this function. Never the public key.
 revoke execute on function mock_erp_create_requisition(uuid, bigint, bigint, integer, text, text) from public, anon, authenticated;
 grant  execute on function mock_erp_create_requisition(uuid, bigint, bigint, integer, text, text) to service_role;
+
+-- Backfill: give earlier non-stock requisitions their PO too. Safe to re-run (one PO per requisition).
+select mock_erp_create_po(erp_req_id)
+from erp_requisitions e
+where not exists (select 1 from purchase_orders p where p.erp_req_id = e.erp_req_id);
 
 -- Tell the web API to notice the new function.
 notify pgrst, 'reload schema';

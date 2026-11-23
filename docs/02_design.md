@@ -28,7 +28,7 @@ tests, scripts, a future integration), are readable by an analyst, and can't be 
 
 ## Data model
 
-22 tables in four groups. Every synthetic table is labeled `SYNTHETIC` in its schema comment.
+23 tables in five groups. Every synthetic table is labeled `SYNTHETIC` in its schema comment.
 
 | Group | Tables | Notes |
 | --- | --- | --- |
@@ -37,6 +37,7 @@ tests, scripts, a future integration), are readable by an analyst, and can't be 
 | **Requests** | `requests`, `request_events`, `pages` | The request, its full history, and every escalation page |
 | **Mock ERP and AP** | `erp_requisitions`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines` | ERP records from the integration; synthetic purchase orders, receipts and invoices for matching |
 | **Logs** | `integration_log`, `integration_errors`, `match_results`, `exceptions`, `exception_actions` | Every ERP attempt, the error queue, match results (with and without conversion), and AP decisions |
+| **Simulation** | `call_center_sim_results` | One simulated week of requests, each through both paths (synthetic) |
 
 **Units of measure:** `uom_conversions` maps each item and unit (EA, BX, CS) to base units, built from GUDID
 packaging. Cost, par checks and invoice matching all convert to base units first.
@@ -130,6 +131,9 @@ the same way:
 - **Retries you didn't build.** Supabase's logs showed one HTTP request from the worker reaching the database as
   six failed attempts: the API gateway retried failed calls on its own. That is why "safe to repeat" has to be a
   property of the receiving call, not a promise from the caller.
+- **From request to purchase order.** When the ERP creates a record for a non-stock requisition, it also creates
+  the purchase order (REQ-000120 becomes PO-000120), once, in the same call. The nurse's screen shows both numbers,
+  and that PO is later received and invoiced like any other.
 - **Detection at the edges.** Systems beyond the ERP (a supplier over EDI, a bank) may not honor the key, so a
   reconciliation check follows the request number onto ERP records, POs and invoices and flags any doubles.
 
@@ -151,6 +155,14 @@ base units (eaches) with `uom_conversions`. The first check that applies sets th
 The match also runs **without** conversion, as a matcher that can only compare like with like. The lines that are
 exceptions without conversion but not with it are the **false exceptions avoided**. Only the run with conversion
 creates work for the AP Clerk.
+
+**When matching runs.** Two triggers run it with no button pressed:
+
+- **An invoice line arrives:** that line is matched straight away, both ways.
+- **Goods are received:** every invoice line on that PO line is matched again. An invoice that was held as
+  `NO_RECEIPT` and now matches is **released automatically**: its exception becomes APPROVED, and the decision is
+  logged in `exception_actions` with the role SYSTEM and the reason. A person never has to clear an exception the
+  documents already explain. Exceptions a person has already decided are never changed.
 
 ## Key design decisions
 
@@ -174,4 +186,7 @@ creates work for the AP Clerk.
 | Convert to base units before matching | "1 BX" and "100 EA" are the same goods and money | Depends on correct packaging data; unconvertible units go to a person |
 | Cumulative billed-vs-received check | Catches the same goods billed twice under different invoice numbers | Partial deliveries must be received before later invoices pass |
 | Approving an exception needs a reason | Paying an invoice that failed matching is the riskiest AP decision; auditors ask why | One more field for the clerk |
-| Call-center comparison as a what-if model | There is no real call-center data, so the dashboard shows real system numbers plus a model with stated assumptions | The model illustrates, it doesn't prove |
+| Match on arrival with triggers, re-match on receipt | Invoices and goods arrive in any order; the answer should follow the documents without anyone pressing a button | Every invoice and receipt insert does a little more work |
+| Release held invoices automatically, as SYSTEM | An exception that the documents now explain shouldn't wait for a person; the release is still logged with a reason | Only `OPEN` and `HELD` exceptions are touched, so a person's decision always stands |
+| Compare the paths with a simulation, same random draws on both | There is no real call-center data. Giving each request the same fulfilment time on both paths means any difference comes from the phone step alone | A simulation with stated assumptions illustrates; it doesn't prove |
+| One setup command, safe to re-run | A stranger can go from an empty Supabase project to a working demo; re-running never wipes data | Demo data is skipped if the database already has requests |

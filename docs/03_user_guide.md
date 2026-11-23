@@ -13,7 +13,7 @@ and every action is recorded with it. All data except FDA device details is simu
 | **Nurse Request** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
 | **Board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
 | **Invoice match** | AP Clerk (anyone can view) | Three-way match results and the exceptions to approve, hold or reject |
-| **Dashboard** | Anyone | Invoice control, ERP integration health, STAT use by unit, and a call-center what-if model |
+| **Dashboard** | Anyone | Invoice control, ERP integration health, requests and STAT use, and a simulated direct vs call-center comparison |
 | **Documentation** | Anyone | This documentation |
 
 ## As a Nurse: submit a request
@@ -35,7 +35,8 @@ and every action is recorded with it. All data except FDA device details is simu
    - **Status**: Approved or Pending Approval
    - **Paged**: who was alerted, for STAT
    - **ERP order**: "Queued" at first, then the mock ERP's order number (for example REQ-000120) once the
-     integration has sent it, usually within seconds. "After approval" means it waits for a Buyer first
+     integration has sent it, usually within seconds. For a non-stock item the purchase order appears too
+     (REQ-000120 · PO-000120). "After approval" means it waits for a Buyer first
    - **Why**: the system's reason, in plain words
 8. The **live list** below refreshes every 5 seconds: status, minutes open, highest page level, and a traffic
    flag against the target: On track, At risk or Breached.
@@ -83,6 +84,9 @@ hold.
   that failed matching is the riskiest decision, so the database refuses an approval without one. **Hold** waits,
   for example for a credit note. **Reject** sends it back.
 - **Decided**: every decision, with role and note (the audit trail).
+- Invoices are matched **as they arrive**, and matched again when goods are received. An invoice held because
+  nothing had been received is **released automatically** once the goods arrive and everything matches; it shows
+  in **Decided** as approved by SYSTEM. **Re-run matching** (AP Clerk only) re-checks every line by hand.
 - **Matched after conversion**: invoices billed in a different unit than the PO that match once both are in
   eaches. A matcher without conversion would have held each one.
 
@@ -96,15 +100,18 @@ hold.
 
 ## Dashboard
 
-Four tabs. The first three are computed live from the database:
+Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be reproduced outside the app.
 
-- **Invoice control**: exceptions by reason, with vs without unit conversion, and the false exceptions avoided.
+- **Invoice control**: exceptions by reason, with vs without unit conversion, the false exceptions avoided, the
+  invoice value that would have been held for no reason, and how many held invoices were released automatically.
 - **ERP integration**: requests sent, calls made including retries, failed calls, retries where the ERP already
-  had the order, and duplicate ERP orders (expected: zero). The latest attempts are listed.
-- **Requests and STAT use**: requests by path (direct vs call center) with median time to acknowledge and fulfill,
-  and the STAT share by unit, flagged above 20%.
-- **Call-center what-if**: a model, not a measurement. Set requests per day, minutes on hold and minutes dictating,
-  and it shows the nurse and agent hours the phone step costs per month.
+  had the order, duplicate ERP orders (expected: zero), the error queue, and POs created from requests.
+- **Requests, STAT and escalation**: this demo's requests by type and path with the share that met its target,
+  escalation pages by level, and the STAT share by unit, flagged above 20%.
+- **Direct vs call center (simulated)**: one synthetic week of requests sent through both paths: minutes from
+  need to ERP, target met, and item, unit and quantity errors. The phone queue and error rates are assumptions in
+  `config/settings.yaml`; the direct path's system time is measured from this system. A simulation, not a
+  measurement.
 
 ## Guided demo (2 minutes)
 
@@ -121,7 +128,7 @@ Four tabs. The first three are computed live from the database:
 8. Back on your receipt, watch **ERP order** change from Queued to an order number.
 9. **AP Clerk** → Invoice match. Try **Approve payment** without a reason (refused), then with one. Open
    **Matched after conversion** to see what unit conversion saved.
-10. **Dashboard** → move the sliders on **Call-center what-if**.
+10. **Dashboard** → **Invoice control** for false exceptions avoided, then **Direct vs call center (simulated)**.
 
 ## Good to know
 

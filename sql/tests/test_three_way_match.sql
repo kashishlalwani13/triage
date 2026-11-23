@@ -1,9 +1,13 @@
 -- Test the three-way match (sql/three_way_match.sql) with expected vs actual, with and without unit conversion.
+-- Nothing here calls the matcher directly: every line is matched by the triggers as documents arrive.
 -- Builds nine hand-made cases on one real item that comes in boxes (PO numbers 'TEST-PO-'), runs the matcher,
 -- records the answers, then deletes the test documents so the AP Clerk never sees them. Safe to re-run.
 
 -- Remove test documents (children first, because of foreign keys).
 create or replace function pg_temp.delete_test_documents() returns void language sql as $$
+    delete from exception_actions where exception_id in (select exception_id from exceptions where match_id in
+        (select match_id from match_results where invoice_line_id in (select invoice_line_id from invoice_lines
+            where invoice_id in (select invoice_id from invoices where invoice_number like 'TEST-INV-%'))));
     delete from exceptions    where match_id in (select match_id from match_results where invoice_line_id in
         (select invoice_line_id from invoice_lines where invoice_id in
             (select invoice_id from invoices where invoice_number like 'TEST-INV-%')));
@@ -76,7 +80,22 @@ select 10, 'Same goods billed again, new invoice number',
        (select invoice_line_id from invoice_lines where invoice_id = (select invoice_id from invoices where invoice_number = 'TEST-INV-10')),
        'QTY_OVER_RECEIPT', 'QTY_OVER_RECEIPT';
 
-select run_three_way_match(true), run_three_way_match(false);
+-- 11-12: matched automatically on arrival, then released automatically when the goods arrive.
+-- The invoice comes first (no receipt yet), so the trigger files a NO_RECEIPT exception; then the dock receives
+-- the 2 BX, the receipt trigger re-matches the line, and the exception is approved by SYSTEM.
+insert into cases
+select 11, 'Invoice before goods, then the goods arrive', pg_temp.make_case(11, null, null, 2, 'BX', box_price),
+       'MATCHED', 'MATCHED' from test_item;
+create temp table held_before as      -- what the trigger decided before the goods arrived
+select e.status, e.reason_code from exceptions e join match_results m using (match_id)
+where m.invoice_line_id = (select invoice_line_id from cases where step = 11) and m.normalized;
+insert into receipts (po_id) select po_id from purchase_orders where po_number = 'TEST-PO-11';
+insert into receipt_lines (receipt_id, po_line_id, quantity, uom)
+select r.receipt_id, pl.po_line_id, 2, 'BX'
+from receipts r join purchase_orders po using (po_id) join po_lines pl on pl.po_id = po.po_id
+where po.po_number = 'TEST-PO-11';
+
+-- No manual match run: everything above was matched by the triggers alone.
 
 -- Record the answers before the test documents are deleted.
 create temp table results as
@@ -85,6 +104,15 @@ select c.step, c.what, c.expected_with,
        c.expected_without,
        (select reason_code from match_results m where m.invoice_line_id = c.invoice_line_id and not m.normalized) as actual_without
 from cases c;
+
+insert into results
+select 12, 'Held as no receipt, then released by SYSTEM',
+       'HELD: NO_RECEIPT', (select 'HELD: ' || reason_code from held_before where status = 'OPEN'),
+       'APPROVED by SYSTEM',
+       (select e.status || ' by ' || a.actor_role
+        from exceptions e join match_results m using (match_id) join exception_actions a using (exception_id)
+        where m.invoice_line_id = (select invoice_line_id from cases where step = 11) and m.normalized
+        order by a.action_id desc limit 1);
 
 select pg_temp.delete_test_documents();
 

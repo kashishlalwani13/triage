@@ -7,7 +7,7 @@ demo only after it's tested.
 
 | Piece | What it delivers |
 | --- | --- |
-| Data foundation | 22-table schema; real FDA GUDID devices with packaging; unit-of-measure conversions; synthetic units, suppliers and par levels |
+| Data foundation | 23-table schema; real FDA GUDID devices with packaging; unit-of-measure conversions; synthetic units, suppliers and par levels |
 | Rule book | One configuration file for limits, targets and timings, synced into the database |
 | Request triage | Routing, approval rules, STAT first page, with the reason written to history |
 | Escalation | Five- and fifteen-minute ladder, run on a database schedule; on-track / at-risk / breached flags |
@@ -17,13 +17,16 @@ demo only after it's tested.
 | Mock ERP integration | Outbox worker sends approved requests over HTTPS with an idempotency key; retries 1 s, 2 s, 4 s; error queue; ERP number shown live. Proof run: 100 requests, 0 duplicates |
 | Three-way match | Invoice, PO and receipt compared in base units; seven reason codes; cumulative over-billing check; run with and without conversion: 24 vs 39 exceptions, 15 false exceptions avoided |
 | AP exceptions page | AP Clerk approves (with a reason), holds or rejects, with an audit trail |
-| Dashboard | Invoice control, ERP integration health, requests by path, STAT share by unit, call-center what-if model |
+| Automatic matching and release | Invoices matched on arrival, re-matched when goods arrive; held invoices released automatically and logged as SYSTEM |
+| Request to PO | Non-stock requisitions create a PO in the mock ERP; a stream mode delivers and invoices them, so one request can be followed to its invoice |
+| Dashboard | Invoice control (including the value not held for no reason), ERP integration health, requests and escalation, STAT share by unit, simulated direct vs call-center comparison; every number from a saved query |
+| One-command setup | `src/setup_database.py` builds a working demo from an empty Supabase project in about a minute; tested on a fresh project |
 
 ## Next
 
 | Piece | What it would deliver |
 | --- | --- |
-| Credit notes and partial receipts over time | Held invoices released automatically when the missing receipt or credit arrives |
+| Credit notes | Over-billed and price-variance invoices released automatically when the supplier's credit note arrives |
 | Error-queue screen | Retry or resolve integration errors from the app instead of SQL |
 | Real login | Single sign-on with roles from the identity provider |
 
@@ -39,3 +42,4 @@ demo only after it's tested.
 | The ERP worker runs inside the app and pauses while the free host sleeps | A separate always-on worker service, with alerting on the error queue |
 | The ERP is a mock function in the same database | A real ERP's API, which must honor the idempotency key (or be reconciled after the fact) |
 | Purchasing documents are synthetic, one line per PO | Real POs, receipts and invoices from the ERP and suppliers |
+| The call-center comparison is a simulation with assumed queue and error rates | Measure both paths in a pilot unit before and after |

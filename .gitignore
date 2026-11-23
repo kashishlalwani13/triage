@@ -2,6 +2,9 @@
 
 # Secrets: holds DATABASE_URL (Supabase address + password). Leaking it exposes the database.
 .env
+# Other env files (e.g. .env.test for a second Supabase project), except the placeholder template.
+.env.*
+!.env.example
 
 # Streamlit's secrets file: same risk as .env.
 .streamlit/secrets.toml

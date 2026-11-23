@@ -4,6 +4,7 @@ Business rules live in the database (sql/). Pages only collect input and show re
 """
 
 import os
+from pathlib import Path
 
 import pandas as pd
 import psycopg
@@ -66,6 +67,15 @@ def query(sql: str, params=None) -> pd.DataFrame:
 
 def execute(sql: str, params=None) -> None:
     _run(sql, params)
+
+
+CHECKS = Path(__file__).resolve().parents[1] / "sql" / "checks"
+
+
+def check(name: str) -> pd.DataFrame:
+    """Run a saved query from sql/checks/ by name. The dashboard uses only these, so every number on it can be
+    reproduced by running the same file:  python src/run_sql.py sql/checks/<name>.sql"""
+    return query((CHECKS / f"{name}.sql").read_text())
 
 
 def setup_page(title: str) -> str:

@@ -2,6 +2,10 @@
 -- Test records use negative request ids (-1, -2, -3) so they can never be confused with real requests.
 -- Safe to re-run: earlier test records are deleted first. Takes about 4 seconds (the slow-reply step waits on purpose).
 
+-- Test records may own a PO (non-stock items get one automatically), so remove those first.
+delete from po_lines where po_id in (select po_id from purchase_orders where erp_req_id in
+    (select erp_req_id from erp_requisitions where request_id < 0));
+delete from purchase_orders where erp_req_id in (select erp_req_id from erp_requisitions where request_id < 0);
 delete from erp_requisitions where request_id < 0;
 
 create temp table results (step integer, what text, expected text, actual text);

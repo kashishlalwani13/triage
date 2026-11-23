@@ -20,4 +20,5 @@ union all select 'log',         'integration_log',    count(*) from integration_
 union all select 'log',         'integration_errors', count(*) from integration_errors
 union all select 'log',         'match_results',      count(*) from match_results
 union all select 'log',         'exceptions',         count(*) from exceptions
-union all select 'log',         'exception_actions',  count(*) from exception_actions;
+union all select 'log',         'exception_actions',  count(*) from exception_actions
+union all select 'simulation',  'call_center_sim_results', count(*) from call_center_sim_results;

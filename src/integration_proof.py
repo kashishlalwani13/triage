@@ -70,6 +70,10 @@ def summarize(conn) -> list[tuple[str, int]]:
 
 def remove_proof_data(conn) -> None:
     proof = "select request_id from requests where requested_by = %s"
+    erp = f"select erp_req_id from erp_requisitions where request_id in ({proof})"
+    conn.execute(f"delete from po_lines where po_id in (select po_id from purchase_orders where erp_req_id in ({erp}))",
+                 (PROOF_NAME,))
+    conn.execute(f"delete from purchase_orders where erp_req_id in ({erp})", (PROOF_NAME,))
     for table in ("integration_log", "integration_errors", "request_events", "pages", "erp_requisitions"):
         conn.execute(f"delete from {table} where request_id in ({proof})", (PROOF_NAME,))
     conn.execute("delete from requests where requested_by = %s", (PROOF_NAME,))

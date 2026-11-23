@@ -29,25 +29,31 @@ pip install -r requirements.txt
 
 ## 3. Build the database
 
-Run these in order. Each step is safe to re-run.
+One command builds everything: tables, real FDA devices, unit conversions, rules, the escalation schedule, the mock
+ERP, the matcher, security, and demo data.
 
-| Step | Command | What it does |
-| --- | --- | --- |
-| 1 | `python src/run_sql.py sql/schema.sql` | Creates the 22 tables |
-| 2 | `python src/load_master_data.py` | Loads the real FDA device snapshot (`data/gudid_sample.json`) and synthetic suppliers, units and par levels |
-| 3 | `python src/run_sql.py sql/build_uom_conversions.sql` | Builds unit-of-measure conversions from FDA packaging |
-| 4 | `python src/sync_settings.py` | Copies the rule book into the `settings` table |
-| 5 | `python src/run_sql.py sql/request_rules.sql` | Routing, approval and first-page triggers |
-| 6 | `python src/run_sql.py sql/escalation.sql` | Escalation function and the SLA view |
-| 7 | `python src/run_sql.py sql/request_actions.sql` | Who may do what, and the action function |
-| 8 | `python src/run_sql.py sql/duplicate_check.sql` | Possible-duplicate check for new requests |
-| 9 | `python src/run_sql.py sql/schedule.sql` | Schedules escalation every 10 s with pg_cron, and a daily log cleanup |
-| 10 | `python src/run_sql.py sql/security.sql` | Locks the public web API (row-level security, no API-role access) |
-| 11 | `python src/run_sql.py sql/mock_erp.sql` | The mock ERP function, callable only with the secret key |
-| 12 | `python src/run_sql.py sql/integration.sql` | Integration log column and the ERP status label shown on screens |
-| 13 | `python src/run_sql.py sql/three_way_match.sql` | The three-way match function (runs it with and without conversion) |
-| 14 | `python src/run_sql.py sql/ap_actions.sql` | AP Clerk rules, the action function, and the exception views |
-| 15 | `python src/simulate_procurement.py` then step 13 again | Synthetic purchase orders, receipts and invoices, then matches them |
+```bash
+python src/setup_database.py
+```
+
+It takes about a minute and prints each of its 17 steps. Every step is safe to re-run. If the database already
+has requests, the two demo-data steps are skipped so nothing you created is replaced. It stops at the first step
+that fails and says which one.
+
+| Steps | What they do |
+| --- | --- |
+| 1–4 | Create the 23 tables, load the real FDA device snapshot (`data/gudid_sample.json`) with synthetic suppliers, units and par levels, build unit conversions from FDA packaging, and copy the rule book into `settings` |
+| 5–9 | Routing, approval and first-page triggers; the escalation function and target view; who may do what; the possible-duplicate check; escalation every 10 s with pg_cron |
+| 10–14 | The mock ERP function (secret key only); the ERP status label; the three-way match and its triggers; AP Clerk rules; the simulation results table |
+| 15 | Lock the public web API (row-level security, no API-role access), last so it covers everything |
+| 16–17 | Demo data: 60 synthetic purchase orders with receipts and invoices (matched on arrival), and one simulated week through both request paths |
+
+Each step is a file you can also run on its own, for example `python src/run_sql.py sql/three_way_match.sql`.
+The list is in `src/setup_database.py`.
+
+To try it on a second project without touching your main one, put that project's `DATABASE_URL=` line in a file
+such as `.env.test` and run `TRIAGE_ENV_FILE=.env.test python src/setup_database.py`. The script refuses to run
+if that file is missing or has no `DATABASE_URL=` line, instead of falling back to your main database.
 
 Optional: `python src/fetch_gudid.py` downloads a fresh device sample from openFDA. The committed snapshot is used
 by default, so everyone gets the same devices.
@@ -69,7 +75,10 @@ Useful extras:
 - `python src/integration_proof.py`: sends 100 synthetic requests through the real HTTP path and prints the
   retry and duplicate counts, then removes them.
 - `python src/erp_probe.py`: forces each ERP outcome once and shows what the worker sees.
-- Tests: `python src/run_sql.py sql/tests/<file>.sql` (six suites).
+- `python src/simulate_procurement.py --stream 10`: for 10 minutes, adds a synthetic delivery and invoice every
+  10 seconds, including for POs created from nurses' requests, so you can watch matching and automatic release live.
+- `python src/call_center_sim.py`: re-runs the direct vs call-center simulation.
+- Tests: `python src/run_sql.py sql/tests/<file>.sql` (seven suites).
 
 ## 5. Change the rules
 
@@ -110,3 +119,5 @@ Work happens on a `dev` branch and is merged into `main` when tested, so the liv
 | Secrets box says "invalid TOML" | Value pasted without quotes | Put the connection string in double quotes |
 | ERP order stays "Queued" | The worker isn't running, or the secret key is missing | Check `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; the app log says "ERP worker started" |
 | A request shows "Failed: in error queue" | Every retry failed | See `integration_errors` and `integration_log` for the error |
+| Setup says "has no line starting with DATABASE_URL=" | The env file has the connection string without its name | Start the line with `DATABASE_URL=` |
+| Setup skipped the demo data | The database already has requests | Expected: demo data only goes into an empty database |

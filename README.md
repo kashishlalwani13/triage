@@ -15,19 +15,48 @@ of measure.
 - **Sends to a mock ERP without duplicates:** every request carries an idempotency key, retries wait 1 s, 2 s, 4 s,
   and what still fails goes to an error queue. A retry after a lost reply gets the existing order back.
 - **Three-way matches invoices in base units,** so "1 box at $50" and "100 each at $0.50" match instead of raising
-  a false exception. An AP Clerk works what's left.
+  a false exception. Invoices are matched the moment they arrive; one held for missing goods is released
+  automatically when the goods come in. An AP Clerk works what's left.
+
+```mermaid
+flowchart LR
+    N["Nurse request"] --> DB[("PostgreSQL rules:<br/>route, approve, escalate")]
+    DB --> W["ERP worker<br/>idempotency key, retries"]
+    W --> E["Mock ERP<br/>requisition + PO"]
+    E --> M{"Three-way match<br/>in base units"}
+    R["Receipt"] --> M
+    I["Supplier invoice"] --> M
+    M -- matched --> P["Pay"]
+    M -- exception --> A["AP Clerk"]
+```
 
 ## Results (from running the system)
 
 | What was run | Result |
 | --- | --- |
 | 100 synthetic requests through the real HTTP path, with the mock ERP failing on purpose | 105 calls, 5 timeouts retried, 3 retries got back an order the ERP had already saved, **0 duplicate orders** |
-| 64 synthetic invoice lines for real FDA devices, matched with and without unit conversion | **24 exceptions vs 39**: conversion avoided **15 false exceptions**, and found every planted problem |
-| Test suites (expected vs actual, run against the database) | **41 of 41 checks pass** across six suites |
+| 64 synthetic invoice lines for real FDA devices, matched with and without unit conversion | **24 exceptions vs 39**: conversion avoided **15 false exceptions** ($7,588.85 not held for no reason), and found every planted problem |
+| One simulated week (840 synthetic requests) through both paths, same random draws | Direct: 1.6 min median to the ERP, 0% item or unit errors. Call center: 4.7–4.8 min, 2.6–5.3% item or unit errors |
+| Test suites (expected vs actual, run against the database) | **53 of 53 checks pass** across seven suites, also on a fresh project built by the setup script |
 
 The ERP run also surfaced something worth knowing: Supabase's API gateway retried failed calls on its own (one
 request reached the database as six attempts). Retries happen at layers you don't control, so being safe to repeat
 has to be a property of the receiving call.
+
+## Run it yourself
+
+You need Python 3.11+ and a free [Supabase](https://supabase.com) project.
+
+```bash
+git clone https://github.com/kashishlalwani13/triage.git && cd triage
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env              # then paste your Supabase connection string and keys
+python src/setup_database.py      # builds all 23 tables, rules and demo data in about a minute
+streamlit run app/Home.py
+```
+
+Details, secrets and troubleshooting: [docs/05_setup_and_deployment.md](docs/05_setup_and_deployment.md).
 
 ## Try it in 3 minutes
 
@@ -35,7 +64,7 @@ has to be a property of the receiving call.
    Queued to an order number.
 2. Sidebar → **Dispatch** → **Board** → **Acknowledge**, then **Delivered**.
 3. Sidebar → **AP Clerk** → **Invoice match** → try **Approve payment** without a reason (refused), then with one.
-4. **Dashboard** → false exceptions avoided, ERP retries, STAT use by unit.
+4. **Dashboard** → false exceptions avoided, ERP retries, STAT use by unit, and the simulated path comparison.
 
 ## Documentation
 
@@ -44,7 +73,7 @@ has to be a property of the receiving call.
 | Requirements | [docs/01_requirements.md](docs/01_requirements.md) |
 | Design | [docs/02_design.md](docs/02_design.md): architecture, data model, flows, ERP integration, matching, decisions |
 | User guide | [docs/03_user_guide.md](docs/03_user_guide.md) |
-| Testing | [docs/04_testing.md](docs/04_testing.md): 41 of 41 checks passing, plus the proof runs |
+| Testing | [docs/04_testing.md](docs/04_testing.md): 53 of 53 checks passing, plus the proof runs |
 | Setup and deployment | [docs/05_setup_and_deployment.md](docs/05_setup_and_deployment.md) |
 | Status and roadmap | [docs/06_status_and_roadmap.md](docs/06_status_and_roadmap.md) |
 
@@ -59,8 +88,15 @@ openFDA
 Device names, manufacturers and packaging are **real FDA GUDID records** (201 devices). Units, nurses, suppliers,
 prices, requests, purchase orders, receipts, invoices and timings are **synthetic**. The ERP is a **mock**, not any
 real product. Targets and limits are design choices, not hospital standards. The call-center comparison on the
-dashboard is a what-if model with stated assumptions, not a measurement. This is an open-source reference build and
+dashboard is a simulation with stated assumptions, not a measurement. This is an open-source reference build and
 simulation, not a product in use at any hospital.
+
+## What I'd do next
+
+- **Credit notes:** release over-billed and price-variance invoices automatically when the supplier's credit arrives.
+- **Error-queue screen:** retry or resolve integration errors from the app instead of SQL.
+- **Real login:** single sign-on with roles from the identity provider, and row-level policies per role.
+- **Pilot measurement:** replace the simulated path comparison with before-and-after data from one unit.
 
 ## License
 

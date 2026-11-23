@@ -47,6 +47,9 @@ def main() -> None:
         saved = conn.execute("select erp_number from erp_requisitions where idempotency_key = %s",
                              (lost_key,)).fetchone()
         print("LOST record saved after we hung up:", saved[0] if saved else "NO (the save was cancelled)")
+        probe = "select erp_req_id from erp_requisitions where request_id in (-901, -902, -903)"
+        conn.execute(f"delete from po_lines where po_id in (select po_id from purchase_orders where erp_req_id in ({probe}))")
+        conn.execute(f"delete from purchase_orders where erp_req_id in ({probe})")
         conn.execute("delete from erp_requisitions where request_id in (-901, -902, -903)")
     print("Probe records removed.")
 

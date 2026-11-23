@@ -8,14 +8,23 @@ import os
 import sys
 
 import psycopg
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 
 def get_database_url() -> str:
     # Read .env so the password stays out of the code.
     # override=True: .env wins over a stale copy of DATABASE_URL already set in the terminal
     # (VS Code can load .env into new terminals, and that copy doesn't update when .env changes).
-    load_dotenv(override=True)
+    # TRIAGE_ENV_FILE lets you point at another file, e.g. a second Supabase project for testing the setup:
+    #   TRIAGE_ENV_FILE=.env.test python src/setup_database.py
+    env_file = os.getenv("TRIAGE_ENV_FILE", ".env")
+    if env_file != ".env" and not os.path.exists(env_file):
+        # Never fall back silently: that would run against the main database by mistake.
+        sys.exit(f"TRIAGE_ENV_FILE points to {env_file}, but that file doesn't exist. Nothing was run.")
+    if env_file != ".env" and not dotenv_values(env_file).get("DATABASE_URL"):
+        # Same danger: without the label, the terminal's own DATABASE_URL (the main database) would be used.
+        sys.exit(f"{env_file} has no line starting with DATABASE_URL=  Nothing was run.")
+    load_dotenv(env_file, override=True)
     url = os.getenv("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is missing. Copy .env.example to .env and fill it in.")
