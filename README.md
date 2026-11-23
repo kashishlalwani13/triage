@@ -2,6 +2,12 @@
 
 **Hospital supply requests and invoice control, without the phone call.**
 
+[![Live demo](https://img.shields.io/badge/live%20demo-Streamlit-7d2a3a)](https://triage-demo.streamlit.app)
+[![License: MIT](https://img.shields.io/badge/license-MIT-d9b37c)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-4b5563)
+![PostgreSQL on Supabase](https://img.shields.io/badge/PostgreSQL-Supabase-4b5563)
+![Tests: 53 of 53](https://img.shields.io/badge/tests-53%20of%2053%20pass-2e7d32)
+
 **Live demo:** https://triage-demo.streamlit.app  ·  Status: working prototype
 
 Nurses request supplies directly instead of phoning a supply call center. The database triages every request the
@@ -97,6 +103,17 @@ simulation, not a product in use at any hospital.
 - **Error-queue screen:** retry or resolve integration errors from the app instead of SQL.
 - **Real login:** single sign-on with roles from the identity provider, and row-level policies per role.
 - **Pilot measurement:** replace the simulated path comparison with before-and-after data from one unit.
+
+## How it was built
+
+Designed by **Kashish Lalwani**: the problem, the workflow, the rules, the integration and matching approach, and
+every design decision. Built with **[Claude Code](https://claude.com/claude-code)** (Anthropic) as an AI pair
+programmer that wrote much of the code, with each piece run, tested against the database and reviewed before
+moving on. The tests and the numbers above come from running it.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): setup, where rules live, how to test, and good first issues.
 
 ## License
 
