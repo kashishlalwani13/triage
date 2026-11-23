@@ -45,6 +45,9 @@ flowchart LR
 | One simulated week (840 synthetic requests) through both paths, same random draws | Direct: 1.6 min median to the ERP, 0% item or unit errors. Call center: 4.7–4.8 min, 2.6–5.3% item or unit errors |
 | Test suites (expected vs actual, run against the database) | **53 of 53 checks pass** across seven suites, also on a fresh project built by the setup script |
 
+These come from the seeded demo data, so `python src/setup_database.py` on a fresh project reproduces them exactly.
+The live demo's dashboard moves on from there as visitors submit requests and new deliveries and invoices arrive.
+
 The ERP run also surfaced something worth knowing: Supabase's API gateway retried failed calls on its own (one
 request reached the database as six attempts). Retries happen at layers you don't control, so being safe to repeat
 has to be a property of the receiving call.
