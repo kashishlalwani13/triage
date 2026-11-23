@@ -83,12 +83,17 @@ def setup_page(title: str) -> str:
     st.set_page_config(page_title=f"Triage · {title}", page_icon=":material/local_hospital:", layout="wide")
     start_background_worker()   # the ERP worker: starts once per app process, on the first page view
 
-    # Kept in session_state (not a widget key) so the chosen role survives switching pages.
-    labels = list(ROLES)
-    current = st.session_state.get("role_label", "Nurse")
-    st.session_state.role_label = st.sidebar.selectbox("Acting as", labels, index=labels.index(current))
+    # The role lives in role_label, which survives switching pages. The widget has its own key ("_role"), seeded from
+    # role_label on every run and copied back when changed. (Passing index= without a key made Streamlit treat the box
+    # as a new widget after each change, so every second change was ignored.)
+    st.session_state.setdefault("role_label", "Nurse")
+    st.session_state._role = st.session_state.role_label
+
+    def keep_role():
+        st.session_state.role_label = st.session_state._role
+
+    st.sidebar.selectbox("Acting as", list(ROLES), key="_role", on_change=keep_role)
     st.sidebar.caption("No login in this demo: pick a role. It's recorded on every action.")
-    st.sidebar.caption(SIMULATED_NOTE)
 
     apply_style()
     header(title, st.session_state.role_label, SIMULATED_NOTE)

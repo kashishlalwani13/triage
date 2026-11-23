@@ -10,15 +10,15 @@ and every action is recorded with it. All data except FDA device details is simu
 | Page | Who uses it | What it's for |
 | --- | --- | --- |
 | **Home** | Anyone | Live counts, modules, and a 2-minute tour |
-| **Nurse Request** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
-| **Board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
+| **Request supplies** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
+| **Supply board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
 | **Invoice match** | AP Clerk (anyone can view) | Three-way match results and the exceptions to approve, hold or reject |
 | **Dashboard** | Anyone | Invoice control, ERP integration health, requests and STAT use, and a simulated direct vs call-center comparison |
 | **Documentation** | Anyone | This documentation |
 
 ## As a Nurse: submit a request
 
-1. Sidebar → **Nurse**. Open **Nurse Request**.
+1. Sidebar → **Nurse**. Open **Request supplies**.
 2. Choose your **unit** and type your name.
 3. **Search** for an item (for example *glove*, *syringe*, or a manufacturer). Items on your unit's par list come
    first and are marked "on your par list".
@@ -53,7 +53,7 @@ of* the nurse who phoned. It's recorded as the call-center path, so the two path
 
 ## As Dispatch, Buyer or On-Call Admin: work the board
 
-Open **Board**. At the top are five live numbers: open requests, STAT open, at risk, breached, and pages
+Open **Supply board**. At the top are five live numbers: open requests, STAT open, at risk, breached, and pages
 in the last 24 hours. Below is **your queue**: only requests where your role has something to do, STAT first.
 Each card shows urgency, status and target, with a colored edge (burgundy = STAT, gold = Emergency).
 
@@ -74,12 +74,12 @@ card also shows the request's **ERP** status.
 ## As an AP Clerk: work invoice exceptions
 
 Open **Invoice match**. The tiles at the top show how many invoice lines were matched, how many were paid without
-a touch, the exceptions with unit conversion next to the exceptions there would be without it, and the amount on
-hold.
+a touch, the exceptions left to work and the amount on hold. The line below says how many exceptions there would be
+without unit conversion.
 
-- **Exceptions to work**: one card per exception, with what was ordered, received and billed, and a plain-English
-  explanation (for example "Price per each is $0.54 vs $0.50 on the PO (8.0%; the tolerance is 2%)"). Filter by
-  reason at the top.
+- **Exceptions to work**: a compact list, one row per exception, filtered by reason at the top. Click a row to see
+  what was ordered, received and billed, a plain-English explanation (for example "Price per each is $0.54 vs
+  $0.50 on the PO (8.0%; the tolerance is 2%)") and the buttons. With nothing clicked, the top exception is shown.
 - Switch the sidebar to **AP Clerk** to act. **Approve payment** needs a reason in the note box: paying an invoice
   that failed matching is the riskiest decision, so the database refuses an approval without one. **Hold** waits,
   for example for a credit note. **Reject** sends it back.
@@ -107,7 +107,8 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
 - **ERP integration**: requests sent, calls made including retries, failed calls, retries where the ERP already
   had the order, duplicate ERP orders (expected: zero), the error queue, and POs created from requests.
 - **Requests, STAT and escalation**: this demo's requests by type and path with the share that met its target,
-  escalation pages by level, and the STAT share by unit, flagged above 20%.
+  escalation pages by level, and the STAT share by unit, flagged above 20% once a unit has at least 20 requests
+  (fewer than that is too few to judge).
 - **Direct vs call center (simulated)**: one synthetic week of requests sent through both paths: minutes from
   need to ERP, target met, and item, unit and quantity errors. The phone queue and error rates are assumptions in
   `config/settings.yaml`; the direct path's system time is measured from this system. A simulation, not a
@@ -115,9 +116,9 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
 
 ## Guided demo (2 minutes)
 
-1. **Nurse** → Nurse Request → any item → **STAT** → Submit. Note who was paged.
-2. **Dispatch** → Board. The STAT request is at the top. Press **Acknowledge**, then **Delivered**.
-3. **Buyer** → Board. The same request now offers **Mark reviewed**: STAT skipped approval, so a Buyer
+1. **Nurse** → Request supplies → any item → **STAT** → Submit. Note who was paged.
+2. **Dispatch** → Supply board. The STAT request is at the top. Press **Acknowledge**, then **Delivered**.
+3. **Buyer** → Supply board. The same request now offers **Mark reviewed**: STAT skipped approval, so a Buyer
    reviews it afterward.
 4. **Nurse** → submit a **Regular** request for a whole case of an expensive non-stock item. It's over $1,000, so
    it goes to **Pending approval**.

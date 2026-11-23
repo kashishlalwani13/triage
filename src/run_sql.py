@@ -2,6 +2,7 @@
 
 Usage:  python src/run_sql.py sql/schema.sql
 If the last statement returns rows (like a check query), they are printed as a table.
+Files in sql/tests/ are undone after their result is printed, so a test run never leaves test rows in the database.
 """
 
 import sys
@@ -14,6 +15,7 @@ from check_connection import get_database_url
 
 
 def run_sql_file(path: str) -> None:
+    is_test = "sql/tests/" in path.replace("\\", "/")
     with open(path) as f:
         sql = f.read()
 
@@ -26,8 +28,10 @@ def run_sql_file(path: str) -> None:
         if cursor.description:   # the last statement returned rows
             columns = [col.name for col in cursor.description]
             print(pd.DataFrame(cursor.fetchall(), columns=columns).to_string(index=False))
+        if is_test:
+            conn.rollback()   # undo everything the test created, now that its result has been read
 
-    print(f"Ran {path}")
+    print(f"Ran {path}" + (" (rolled back: nothing kept)" if is_test else ""))
 
 
 if __name__ == "__main__":

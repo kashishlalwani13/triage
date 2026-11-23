@@ -12,7 +12,7 @@ without knowing the code.
 | **Time travel** | Requests are created "as if" submitted 2, 6, 16 or 20 minutes ago, so a 15-minute rule is tested in a second | Escalation |
 | **Fixed moments** | Requests stamped at a known weekday morning or Saturday night, to test business hours | Routing and paging |
 | **Negative test** | Try something that must be refused, and pass only if the database refuses it | Dispatch trying to approve |
-| **Re-runnable** | Each script deletes its own earlier test rows first | All |
+| **Leaves no trace** | `run_sql.py` rolls back every file in `sql/tests/` after printing its result, so tests never leave rows in the database | All |
 | **Forced outcomes** | A test-only switch makes the mock ERP fail, answer slowly or succeed on demand | ERP integration |
 | **Real path, real numbers** | 100 synthetic requests sent through the real HTTP call, then counted with SQL | ERP integration |
 | **Planted situations** | Synthetic invoices built to show known problems; the matcher must find them from the documents alone | Three-way match |

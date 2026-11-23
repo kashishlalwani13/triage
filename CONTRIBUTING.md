@@ -26,7 +26,8 @@ database so every client follows it, and keep the page as a thin screen.
 
 ## Before you open a pull request
 
-1. Run every test suite against your project. Each prints expected next to actual:
+1. Run every test suite against your project. Each prints expected next to actual, then is rolled back, so no
+   test rows are left behind:
    ```bash
    for t in sql/tests/*.sql; do python src/run_sql.py "$t"; done
    ```

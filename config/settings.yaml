@@ -28,7 +28,8 @@ targets_min:   # time to fulfill or expedite, in minutes (design choices)
 flags:
   at_risk_share: 0.5         # "at risk" once 50% of the target time has passed
   breached_share: 1.0        # "breached" once 100% has passed
-  stat_overuse_share: 0.20   # dashboard flags a unit when more than 20% of its requests are STAT
+  stat_overuse_share: 0.20   # dashboard flags a unit when more than 20% of its requests are STAT...
+  stat_overuse_min_requests: 20   # ...but only once it has this many requests; 2 STAT out of 5 says nothing yet
 
 clock:
   seconds_per_minute: 60   # 60 = real time. Set to 1 for a live demo: a 15-minute escalation then takes 15 seconds.

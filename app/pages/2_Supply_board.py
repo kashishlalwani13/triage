@@ -11,7 +11,7 @@ import psycopg
 import streamlit as st
 
 from db import execute, query, setup_page
-from ui import pill
+from ui import label, minutes, pill
 
 BUTTONS = {
     "ACKNOWLEDGE": "Acknowledge",
@@ -86,10 +86,10 @@ def board() -> None:
         """
     ).iloc[0]
     tiles = st.columns(5)
-    for tile, (label, value) in zip(tiles, [("Open requests", kpi.open), ("STAT open", kpi.stat),
-                                            ("At risk", kpi.at_risk), ("Breached", kpi.breached),
-                                            ("Pages, last 24 h", kpi.pages_24h)]):
-        tile.metric(label, int(value))
+    for tile, (name, value) in zip(tiles, [("Open requests", kpi.open), ("STAT open", kpi.stat),
+                                           ("At risk", kpi.at_risk), ("Breached", kpi.breached),
+                                           ("Pages, last 24 h", kpi.pages_24h)]):
+        tile.metric(name, int(value))
 
     st.subheader(f"Your queue · {len(queue)}")
     if queue.empty:
@@ -103,25 +103,29 @@ def board() -> None:
                 f"**#{r.request_id} · {r.unit_code}** · {html.escape(r.brand_name)} · {r.qty}",
                 unsafe_allow_html=True,
             )
-            timing = f"{r.elapsed_min} of {int(r.target_min)} min" if r.elapsed_min is not None else "closed"
+            timing = (f"open {minutes(r.elapsed_min)} (target {minutes(r.target_min)})"
+                      if pd.notna(r.elapsed_min) else "closed")
             paged = f" · paged up to level {int(r.highest_page_level)}" if pd.notna(r.highest_page_level) else ""
             agent = " (entered by call center)" if r.on_behalf_of else ""
-            st.caption(f"{r.route.replace('_', ' ').title()} · {timing}{paged} · for {r.requested_by}{agent}"
+            st.caption(f"{label(r.route)} · {timing}{paged} · for {r.requested_by}{agent}"
                        f" · ERP: {r.erp}")
-            actions = r.actions.split(",")
-            for column, action in zip(st.columns(len(actions) + 2)[: len(actions)], actions):
-                column.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",
+            with st.container(horizontal=True):   # buttons sit side by side at their natural width
+                for action in r.actions.split(","):
+                    st.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",
                               on_click=do_action, args=(int(r.request_id), action))
 
     st.subheader("Latest pages")
     pages = query(
         """
-        select p.paged_at, p.request_id as "#", 'Level ' || p.level as level, p.paged_role as paged, p.reason
+        select to_char(p.paged_at at time zone setting('business_hours.time_zone'), 'Mon DD HH24:MI') as "when",
+               p.request_id as "#", 'Level ' || p.level as level, p.paged_role as paged, p.reason
         from pages p order by p.paged_at desc limit 10
         """
     )
+    pages["paged"] = pages["paged"].map(label)
     st.dataframe(pages, hide_index=True, width="stretch")
-    st.caption("Updates every 5 seconds. Pages are sent by the escalation clock (src/escalation_clock.py).")
+    st.caption("Updates every 5 seconds. Times are the hospital's local time. Pages are sent by a schedule inside "
+               "the database (pg_cron, every 10 seconds), so escalation runs even when nobody has the app open.")
 
 
 board()

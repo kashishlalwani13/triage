@@ -1,5 +1,5 @@
 -- The escalation clock's logic. Triggers react to changes, but time passing is not a change,
--- so src/escalation_clock.py calls escalate_stat_requests() every few seconds.
+-- so pg_cron calls escalate_stat_requests() every 10 seconds (sql/schedule.sql).
 --
 -- STAT ladder (times from config/settings.yaml):
 --   Level 1  Dispatch       paged when the request arrives (sql/request_rules.sql)

@@ -53,11 +53,35 @@ PILLS = {
     "UOM_CONVERTED": (P["leaf_soft"], P["leaf"]),
     "MATCHED": (P["leaf"], "#fffaf7"),
 }
-PILL_LABELS = {
-    "ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached",
+# Plain-English names for database codes. Anything not listed is shown in sentence case ("PENDING_APPROVAL" ->
+# "Pending approval"), so screens never show raw codes.
+LABELS = {
+    "STAT": "STAT", "ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached",
     "PRICE_VAR": "Price variance", "QTY_OVER_RECEIPT": "Billed over receipt", "DUP_INVOICE": "Duplicate invoice",
     "NO_RECEIPT": "No receipt", "UOM_NO_CONVERSION": "Unit not convertible", "UOM_CONVERTED": "Matched after conversion",
+    "MATCHED": "Matched", "ON_CALL_ADMIN": "On-Call Admin", "AP_CLERK": "AP Clerk", "SYSTEM": "System",
+    "CALL_CENTER": "Call center", "CALL_CENTER_AGENT": "Call-Center Agent",
 }
+
+
+def label(code) -> str:
+    """'EMERGENCY_REPLENISHMENT' -> 'Emergency replenishment'. Empty values stay empty."""
+    if code is None or code != code:   # None or NaN (pandas uses NaN for a missing value)
+        return ""
+    code = str(code)
+    return LABELS.get(code, code.replace("_", " ").capitalize())
+
+
+def minutes(value) -> str:
+    """Minutes as people read them: 42 -> '42 min', 135 -> '2 h 15 min', 8305 -> '5 d 18 h'. Missing -> '-'."""
+    if value is None or value != value:
+        return "-"
+    m = int(round(float(value)))
+    if m < 60:
+        return f"{m} min"
+    if m < 24 * 60:
+        return f"{m // 60} h" + (f" {m % 60} min" if m % 60 else "")
+    return f"{m // (24 * 60)} d" + (f" {m % (24 * 60) // 60} h" if m % (24 * 60) // 60 else "")
 
 CSS = f"""
 <style>
@@ -100,8 +124,6 @@ div[class*="st-key-card-"] {{ background: {P["card"]}; border-radius: 0.8rem; }}
 /* Module tiles on the home page. */
 .tri-tile h4 {{ margin: 0 0 0.2rem 0; }}
 .tri-tile p {{ color: {P["muted"]}; font-size: 0.88rem; margin: 0; }}
-.tri-soon {{ background: {P["chip"]}; color: {P["muted"]}; border-radius: 999px; padding: 0.1rem 0.55rem;
-  font-size: 0.7rem; font-weight: 700; }}
 </style>
 """
 
@@ -127,10 +149,9 @@ def header(title: str, role_label: str, note: str) -> None:
 
 
 def pill(code) -> str:
-    """HTML for one colored status pill, e.g. pill('STAT'). Unknown codes get the neutral style."""
-    if code is None:
+    """HTML for one colored status pill, e.g. pill('STAT'). Unknown codes get the neutral style; empty gives nothing."""
+    text = label(code)
+    if not text:
         return ""
-    code = str(code)
-    background, color = PILLS.get(code, (P["chip"], P["muted"]))
-    label = PILL_LABELS.get(code, code.replace("_", " "))
-    return f'<span class="tri-pill" style="background:{background};color:{color}">{html.escape(label)}</span>'
+    background, color = PILLS.get(str(code), (P["chip"], P["muted"]))
+    return f'<span class="tri-pill" style="background:{background};color:{color}">{html.escape(text)}</span>'

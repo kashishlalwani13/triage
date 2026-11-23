@@ -34,21 +34,18 @@ k4.metric("Escalation pages sent", int(stats.pages))
 st.markdown("### Modules")
 TILES = [
     ("Request supplies", "Nurse or call-center agent submits a STAT, Emergency or Regular request.",
-     "pages/1_Nurse_Request.py", ":material/add_shopping_cart:"),
+     "pages/1_Request_supplies.py", ":material/add_shopping_cart:"),
     ("Supply board", "Dispatch, Buyer and On-Call work their queue. Buttons follow database rules.",
-     "pages/2_Board.py", ":material/view_kanban:"),
+     "pages/2_Supply_board.py", ":material/view_kanban:"),
     ("Invoice match", "Three-way match after unit conversion, so 1 BX and 100 EA match. AP Clerk works exceptions.",
-     "pages/3_AP_Exceptions.py", ":material/receipt_long:"),
+     "pages/3_Invoice_match.py", ":material/receipt_long:"),
     ("Dashboard", "False exceptions avoided, ERP retries without duplicates, STAT use by unit.",
      "pages/4_Dashboard.py", ":material/monitoring:"),
 ]
 for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
     with column.container(border=True, height=190):
-        soon = "" if page else ' <span class="tri-soon">COMING SOON</span>'
-        st.markdown(f'<div class="tri-tile"><h4>{name}{soon}</h4><p>{blurb}</p></div>',
-                    unsafe_allow_html=True)
-        if page:
-            st.page_link(page, label=f"Open {name.lower()}", icon=icon)
+        st.markdown(f'<div class="tri-tile"><h4>{name}</h4><p>{blurb}</p></div>', unsafe_allow_html=True)
+        st.page_link(page, label=f"Open {name.lower()}", icon=icon)
 
 st.page_link("pages/5_Documentation.py", label="Documentation: requirements, design, testing, deployment, roadmap",
              icon=":material/description:")
@@ -57,18 +54,17 @@ st.page_link("pages/5_Documentation.py", label="Documentation: requirements, des
 st.markdown("### Try it in 2 minutes")
 st.markdown(
     """
-1. In the sidebar, choose **Nurse**. Open **Nurse Request**, pick an item, choose **STAT** and submit.
+1. In the sidebar, choose **Nurse**. Open **Request supplies**, pick an item, choose **STAT** and submit.
    The receipt shows how the database routed it and who was paged.
-2. Switch the sidebar to **Dispatch** and open **Board**. Your STAT request is at the top.
+2. Switch the sidebar to **Dispatch** and open **Supply board**. Your STAT request is at the top.
    Press **Acknowledge**, then **Delivered**.
 3. Or leave a STAT request alone: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
-   Watch **Latest pages** on the Board.
+   Watch **Latest pages** on the Supply board.
 4. Try the same request as a **Call-Center Agent** to see the "on behalf of" path that direct requests replace.
+5. Switch to **AP Clerk** and open **Invoice match**. Try **Approve payment** without a reason (refused), then with one.
+6. Open **Dashboard**: false exceptions avoided, ERP retries without duplicates, and the simulated path comparison.
 """
 )
 
-st.info(
-    "Prototype · open-source simulation. Device data comes from the FDA's public GUDID database; everything "
-    "else is synthetic. The ERP is a mock, not a real system. Targets and limits are design choices, "
-    "not hospital standards."
-)
+st.caption("Open-source reference build and simulation, not a product in use at any hospital. Targets and limits "
+           "are design choices, not hospital standards.")

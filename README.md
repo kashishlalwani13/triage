@@ -69,9 +69,9 @@ Details, secrets and troubleshooting: [docs/05_setup_and_deployment.md](docs/05_
 
 ## Try it in 3 minutes
 
-1. Sidebar → **Nurse** → **Nurse Request** → pick an item → **STAT** → Submit. Watch **ERP order** change from
+1. Sidebar → **Nurse** → **Request supplies** → pick an item → **STAT** → Submit. Watch **ERP order** change from
    Queued to an order number.
-2. Sidebar → **Dispatch** → **Board** → **Acknowledge**, then **Delivered**.
+2. Sidebar → **Dispatch** → **Supply board** → **Acknowledge**, then **Delivered**.
 3. Sidebar → **AP Clerk** → **Invoice match** → try **Approve payment** without a reason (refused), then with one.
 4. **Dashboard** → false exceptions avoided, ERP retries, STAT use by unit, and the simulated path comparison.
 

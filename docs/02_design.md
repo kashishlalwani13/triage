@@ -85,7 +85,7 @@ stateDiagram-v2
     REJECTED --> [*]
 ```
 
-Who may make each move is a list of rules in the database (the `action_rules` view). The Board shows a role
+Who may make each move is a list of rules in the database (the `action_rules` view). The Supply board shows a role
 only the buttons those rules allow, and the function that performs the action checks the same rules again.
 
 ## STAT escalation ladder

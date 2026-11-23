@@ -7,6 +7,7 @@ python src/run_sql.py sql/checks/<name>.sql. The path comparison is a simulation
 import streamlit as st
 
 from db import check, setup_page
+from ui import label
 
 setup_page("Dashboard")
 
@@ -30,7 +31,9 @@ with tab_invoice:
               help="Invoice value of the false exceptions avoided: money that would have been held although the "
                    "goods and the price were right.")
     st.markdown("**Exceptions by reason: with vs without unit conversion**")
-    by_reason = check("exceptions_by_reason").set_index("reason_code")
+    by_reason = check("exceptions_by_reason")
+    by_reason["reason_code"] = by_reason["reason_code"].map(label)
+    by_reason = by_reason.set_index("reason_code")
     by_reason.columns = ["With unit conversion", "Without unit conversion"]
     by_reason = by_reason.astype(float)   # charts need plain numbers, not exact decimals
     st.bar_chart(by_reason, stack=False, color=["#7d2a3a", "#d9b37c"], horizontal=True)
@@ -56,10 +59,19 @@ with tab_erp:
     st.caption("The mock ERP fails some calls on purpose to prove retries are safe. Source: sql/checks/erp_health.sql.")
 
 # ---------- 3. Requests, STAT use and escalation ----------
+def percent(value) -> str:
+    """87.5 -> '87.5%'. No value (nothing closed yet, or no requests) -> '-'."""
+    return "-" if value is None or value != value else f"{float(value):g}%"
+
+
+
 with tab_requests:
     st.markdown("**Requests by type and path** (this demo's own requests)")
     requests = check("dashboard_requests").rename(columns={
         "request_type": "type", "target_met_pct_of_closed": "target met % (closed)"})
+    for column in ("type", "path"):
+        requests[column] = requests[column].map(label)
+    requests["target met % (closed)"] = requests["target met % (closed)"].map(percent)
     st.dataframe(requests, hide_index=True, width="stretch")
 
     left, right = st.columns(2)
@@ -69,12 +81,15 @@ with tab_requests:
         if pages.empty:
             st.caption("No pages yet.")
         else:
-            st.bar_chart(pages.set_index("level")[["pages"]].astype(float), color="#7d2a3a", horizontal=True)
+            pages["paged"] = pages["paged"].map(label)
+            st.dataframe(pages.rename(columns={"last_7_days": "last 7 days"}), hide_index=True,
+                         width="stretch")   # three numbers read better as a table
     with right:
-        st.markdown("**STAT share by unit** (flagged above 20%)")
+        st.markdown("**STAT share by unit** (flagged above 20%, once a unit has 20 requests)")
         stat = check("stat_share_by_unit")
-        stat["review_stat_use"] = stat["review_stat_use"].map({True: "Review", False: ""})
-        st.dataframe(stat.rename(columns={"stat_pct": "STAT %", "review_stat_use": "flag"}),
+        stat["review_stat_use"] = stat["review_stat_use"].map({True: "Review", False: "OK"}).fillna("Too few")
+        stat["stat_pct"] = stat["stat_pct"].map(percent)
+        st.dataframe(stat.rename(columns={"stat_pct": "STAT share", "review_stat_use": "flag"}),
                      hide_index=True, width="stretch")
     st.caption("A high STAT share is a prompt for a conversation with the unit, not proof of misuse. Targets are "
                "design choices. Source: dashboard_requests.sql, dashboard_pages.sql, stat_share_by_unit.sql.")
@@ -89,7 +104,8 @@ with tab_paths:
     if paths.empty:
         st.info("Run python src/call_center_sim.py to fill this tab.", icon=":material/info:")
     else:
-        paths["path"] = paths["path"].map({"DIRECT": "Direct", "CALL_CENTER": "Call center"})
+        paths["path"] = paths["path"].map(label)
+        paths["request_type"] = paths["request_type"].map(label)
         st.dataframe(paths.rename(columns={
             "request_type": "type", "median_min_to_erp": "median min to ERP", "p90_min_to_erp": "90th pct min",
             "target_met_pct": "target met %", "item_or_unit_error_pct": "item/unit error %",

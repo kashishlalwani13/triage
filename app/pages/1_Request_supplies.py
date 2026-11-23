@@ -10,14 +10,13 @@ import psycopg
 import streamlit as st
 
 from db import execute, query, setup_page
-from ui import pill
+from ui import label, minutes, pill
 
 REQUEST_TYPES = {
     "STAT": "Patient impacted, needed now. Skips approval; pages Dispatch.",
     "EMERGENCY_REPLENISHMENT": "Missed the normal par run; needed before the next one. Skips approval.",
     "REGULAR": "Normal request. Over the approval limit, a Buyer approves it.",
 }
-SLA_LIGHTS = {"ON_TRACK": "On track", "AT_RISK": "At risk", "BREACHED": "Breached"}
 
 role = setup_page("Request supplies")
 
@@ -70,7 +69,7 @@ item_id = st.selectbox(
     "Item",
     list(items.index),
     format_func=lambda i: (
-        f"{items.at[i, 'brand_name']} · {items.at[i, 'category']} · {items.at[i, 'company_name']}"
+        f"{items.at[i, 'brand_name']} · {label(items.at[i, 'category'])} · {items.at[i, 'company_name']}"
         + ("  · on your par list" if items.at[i, "par_location"] else "")
     ),
 )
@@ -81,18 +80,15 @@ sizes = query(
     "select uom, base_units_per_uom from uom_conversions where item_id = %s order by base_units_per_uom",
     (int(item_id),),
 )
+each_per = dict(zip(sizes.uom, sizes.base_units_per_uom.astype(int)))   # e.g. {"EA": 1, "BX": 100}
 col_qty, col_uom = st.columns(2)
 quantity = col_qty.number_input("Quantity", min_value=1, value=1, step=1)
-uom = col_uom.selectbox(
-    "Unit of measure",
-    list(sizes.uom),
-    format_func=lambda u: f"{u} ({int(sizes.set_index('uom').at[u, 'base_units_per_uom']):,} each)",
-)
-eaches = int(quantity) * int(sizes.set_index("uom").at[uom, "base_units_per_uom"])
+uom = col_uom.selectbox("Unit of measure", list(each_per), format_func=lambda u: f"{u} ({each_per[u]:,} each)")
+eaches = int(quantity) * each_per[uom]
 
 request_type = st.radio(
     "Request type", list(REQUEST_TYPES), captions=list(REQUEST_TYPES.values()),
-    format_func=lambda t: t.replace("_", " ").title() if t != "STAT" else "STAT",
+    format_func=label,
 )
 
 
@@ -134,8 +130,8 @@ if not st.session_state.get("locked"):
         d = duplicate.iloc[0]
         st.warning(
             f"Possible duplicate: request #{d.request_id} for this item ({d.quantity} {uom}, "
-            f"{request_type.replace('_', ' ').title() if request_type != 'STAT' else 'STAT'}) was submitted "
-            f"{d.minutes_ago} min ago from this unit and is still open ({d.status.replace('_', ' ').lower()}).",
+            f"{label(request_type)}) was submitted "
+            f"{d.minutes_ago} min ago from this unit and is still open ({label(d.status).lower()}).",
             icon=":material/content_copy:",
         )
         confirmed = st.checkbox("This is a separate need. Submit anyway.")
@@ -178,8 +174,8 @@ def show_receipt() -> None:
             st.success(f"Request #{r.request_id} submitted")
             st.markdown(pill(r.request_type) + pill(r.status), unsafe_allow_html=True)
             c1, c2, c3, c4 = st.columns(4)
-            c1.metric("Route", r.route.replace("_", " ").title())
-            c2.metric("Status", r.status.replace("_", " ").title())
+            c1.metric("Route", label(r.route))
+            c2.metric("Status", label(r.status))
             c3.metric("Paged", r.paged or "Nobody (not STAT)")
             c4.metric("ERP order", r.erp)
             st.caption(f"Why: {r.reason}")
@@ -202,7 +198,7 @@ def unit_requests(selected_unit: int) -> None:
     rows = query(
         """
         select r.request_id as "#", i.brand_name as item, r.quantity || ' ' || r.uom as qty,
-               r.request_type as type, r.status, s.sla_flag, s.elapsed_min as "minutes open",
+               r.request_type as type, r.status, s.sla_flag, s.elapsed_min as "open for",
                coalesce('Level ' || (select max(p.level) from pages p where p.request_id = r.request_id), '-') as paged,
                erp_label(r.request_id) as "ERP order",
                -- Stored in UTC; shown in the hospital's local time.
@@ -216,8 +212,10 @@ def unit_requests(selected_unit: int) -> None:
         """,
         (selected_unit,),
     )
-    rows["sla_flag"] = rows["sla_flag"].map(SLA_LIGHTS).fillna("Closed")
-    rows["minutes open"] = rows["minutes open"].fillna("-")
+    rows["sla_flag"] = rows["sla_flag"].map(label).replace("", "Closed")
+    rows["open for"] = rows["open for"].map(minutes)
+    for column in ("type", "status"):
+        rows[column] = rows[column].map(label)
     st.dataframe(rows.rename(columns={"sla_flag": "target"}), hide_index=True, width="stretch")
     st.caption("Updates every 5 seconds.")
 

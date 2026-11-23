@@ -1,5 +1,5 @@
 -- Check: which Triage tables exist, how many columns each has, and whether it's labeled SYNTHETIC.
--- Expect 21 rows.
+-- Expect 28 rows: 23 tables and 5 views (views have no label).
 select
     t.table_name,
     count(c.column_name)                          as columns,

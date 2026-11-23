@@ -9,15 +9,11 @@ import html
 import psycopg
 import streamlit as st
 
-from db import execute, query, setup_page
-from ui import pill
+from db import check, execute, query, setup_page
+from ui import label, pill
 
 BUTTONS = {"APPROVE": "Approve payment", "HOLD": "Hold", "REJECT": "Reject"}
 ICONS = {"APPROVE": ":material/paid:", "HOLD": ":material/pause_circle:", "REJECT": ":material/block:"}
-REASON_LABELS = {
-    "PRICE_VAR": "Price variance", "QTY_OVER_RECEIPT": "Billed over receipt", "NO_RECEIPT": "No receipt",
-    "DUP_INVOICE": "Duplicate invoice", "UOM_NO_CONVERSION": "Unit can't be converted",
-}
 
 role = setup_page("Invoice match")
 
@@ -32,33 +28,22 @@ def do_action(exception_id: int, action: str) -> None:
     try:
         execute("select act_on_exception(%s, %s, %s, %s)", (exception_id, action, role, note or None))
         st.session_state.ap_message = ("success", f"Exception #{exception_id}: {BUTTONS[action].lower()} recorded.")
+        st.session_state.queue_version = st.session_state.get("queue_version", 0) + 1
     except psycopg.Error as error:
         st.session_state.ap_message = ("error", error.diag.message_primary or str(error))
 
 
-# ---------- The headline: what unit conversion changed ----------
-summary = query(
-    """
-    select count(*) filter (where normalized)                                  as lines,
-           count(*) filter (where normalized and not is_exception)             as auto_matched,
-           count(*) filter (where normalized and is_exception)                 as exceptions_with,
-           count(*) filter (where not normalized and is_exception)             as exceptions_without,
-           count(*) filter (where normalized and reason_code = 'UOM_CONVERTED') as converted,
-           (select coalesce(sum(amount_on_hold), 0) from exceptions where status in ('OPEN', 'HELD')) as on_hold
-    from match_results
-    """
-).iloc[0]
-
-c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Invoice lines matched", int(summary.lines))
-c2.metric("Paid without a touch", int(summary.auto_matched))
-c3.metric("Exceptions (with conversion)", int(summary.exceptions_with))
-c4.metric("Exceptions without conversion", int(summary.exceptions_without),
-          delta=f"{int(summary.exceptions_without - summary.exceptions_with)} false", delta_color="inverse")
-c5.metric("Amount on hold", f"${summary.on_hold:,.2f}")
+# ---------- The headline (same saved query as the Dashboard: sql/checks/invoice_control.sql) ----------
+summary = check("invoice_control").iloc[0]
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Lines matched", int(summary.invoice_lines))
+c2.metric("Paid without a touch", int(summary.paid_without_a_touch))
+c3.metric("Exceptions", int(summary.exceptions))
+c4.metric("On hold", f"${summary.dollars_on_hold:,.0f}")
 st.caption(
-    f"Unit conversion turned **{int(summary.converted)}** would-be exceptions into clean matches: invoices billed "
-    "in eaches against POs in boxes or cases. Same goods, same money, so they are paid instead of held."
+    f"Without unit conversion there would be **{int(summary.exceptions_without_conversion)}** exceptions. "
+    f"Conversion avoided **{int(summary.false_exceptions_avoided)}** false ones: invoices billed in eaches against "
+    "POs in boxes or cases. Same goods, same money, so they are paid instead of held."
 )
 
 if role != "AP_CLERK":
@@ -85,15 +70,38 @@ with tab_open:
     )
     if rows.empty:
         st.info("No exceptions waiting. Every invoice line is matched or decided.", icon=":material/task_alt:")
-    reasons = ["All"] + sorted(rows.reason_code.unique()) if not rows.empty else ["All"]
-    chosen = st.segmented_control("Reason", reasons, default="All", format_func=lambda r: REASON_LABELS.get(r, r))
-    for _, r in rows.iterrows():
-        if chosen not in (None, "All") and r.reason_code != chosen:
-            continue
-        with st.container(border=True, key=f"exc-{r.exception_id}"):
+    else:
+        reasons = ["All"] + sorted(rows.reason_code.unique())
+        chosen = st.segmented_control("Reason", reasons, default="All", format_func=label)
+        if chosen not in (None, "All"):
+            rows = rows[rows.reason_code == chosen].reset_index(drop=True)
+
+        # One compact row per exception, the way an AP work queue looks. Details and buttons appear only for the
+        # selected row, so the page stays one screen tall however many exceptions there are.
+        table = rows[["exception_id", "reason_code", "status", "invoice_number", "supplier_name", "amount_on_hold",
+                      "brand_name"]].copy()   # long item names last, so the amount is never cut off
+        table["reason_code"] = table["reason_code"].map(label)
+        table["status"] = table["status"].map(label)
+        picked = st.dataframe(
+            table, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row",
+            # A new key clears the selection: after a decision, or when the reason filter changes.
+            key=f"queue-{chosen}-{st.session_state.get('queue_version', 0)}",
+            column_config={
+                "exception_id": "#", "reason_code": "Reason", "status": "Status", "invoice_number": "Invoice",
+                "supplier_name": "Supplier", "brand_name": "Item",
+                "amount_on_hold": st.column_config.NumberColumn("On hold", format="dollar"),
+            },
+        )
+        selected = [i for i in picked.selection.rows if i < len(rows)]
+        r = rows.iloc[selected[0] if selected else 0]
+
+        with st.container(border=True):
+            if not selected:
+                st.caption("Showing the top exception. Click a row above to pick another.")
             st.markdown(
-                f"{pill(r.reason_code)}{pill(r.status)} &nbsp; **Invoice {html.escape(r.invoice_number)}** · "
-                f"{html.escape(r.supplier_name)} · PO {html.escape(r.po_number)} · ${r.amount_on_hold:,.2f}",
+                f"{pill(r.reason_code)}{pill(r.status)} &nbsp; **#{r.exception_id} · Invoice "
+                f"{html.escape(r.invoice_number)}** · {html.escape(r.supplier_name)} · PO {html.escape(r.po_number)} · "
+                f"${r.amount_on_hold:,.2f}",
                 unsafe_allow_html=True,
             )
             st.caption(f"{html.escape(r.brand_name)} · Ordered {r.ordered} · Received {r.received} · Billed {r.billed}")
@@ -103,16 +111,16 @@ with tab_open:
             if role == "AP_CLERK" and r.actions:
                 st.text_input("Reason or note (required to approve)", key=f"note-{r.exception_id}",
                               max_chars=200, placeholder="e.g. Supplier price increase confirmed by Buyer")
-                actions = r.actions.split(",")
-                for column, action in zip(st.columns(len(actions) + 2)[: len(actions)], actions):
-                    column.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.exception_id}",
+                with st.container(horizontal=True):
+                    for action in r.actions.split(","):
+                        st.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.exception_id}",
                                   on_click=do_action, args=(int(r.exception_id), action))
 
 # ---------- Decided: the audit trail ----------
 with tab_done:
     history = query(
         """
-        select a.acted_at at time zone setting('business_hours.time_zone') as "when (hospital time)",
+        select to_char(a.acted_at at time zone setting('business_hours.time_zone'), 'Mon DD HH24:MI') as "when",
                a.exception_id as "#", d.invoice_number as invoice, d.reason_code as reason,
                a.action, a.actor_role as role, a.note
         from exception_actions a join exception_details d using (exception_id)
@@ -122,13 +130,16 @@ with tab_done:
     if history.empty:
         st.caption("No decisions yet.")
     else:
+        for column in ("reason", "action", "role"):
+            history[column] = history[column].map(label)
         st.dataframe(history, hide_index=True, width="stretch")
 
 # ---------- Matched after conversion: what the old way would have held ----------
 with tab_converted:
     st.caption("These invoices were billed in a different unit than the PO. After converting both to eaches they "
                "match, so they are paid. A matcher without conversion would have held every one.")
-    st.dataframe(query("select * from converted_matches order by invoice_number"), hide_index=True, width="stretch")
+    converted = query("select * from converted_matches order by invoice_number")
+    st.dataframe(converted.rename(columns=label), hide_index=True, width="stretch")
 
 if role == "AP_CLERK":
     st.divider()
