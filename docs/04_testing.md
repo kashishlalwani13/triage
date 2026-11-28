@@ -23,7 +23,7 @@ Run any test with `python src/run_sql.py sql/tests/<file>.sql`.
 
 ## Results
 
-Run between 2026-11-17 and 2026-11-22. **53 of 53 checks passed** across seven test suites, first against the demo
+Run between 2026-11-17 and 2026-11-22. **65 of 65 checks passed** across eight test suites (the STAT audit suite, 12 checks, added on 2026-11-27), first against the demo
 database and then, on 2026-11-22, against a brand-new Supabase project built with `src/setup_database.py`.
 
 ### Request rules: routing, approval, first page (`test_request_rules.sql`)
@@ -61,8 +61,8 @@ S is a STAT stock request; R is a Regular non-stock request over the approval li
 | 2 | S: buttons Dispatch sees | Acknowledge, Fulfill | Acknowledge, Fulfill | Pass |
 | 3 | S: Dispatch acknowledges | Acknowledged | Acknowledged | Pass |
 | 4 | S: Dispatch delivers | Fulfilled | Fulfilled | Pass |
-| 5 | S: buttons Buyer sees after delivery | Post review | Post review | Pass |
-| 6 | S: Buyer reviews (status unchanged) | Fulfilled | Fulfilled | Pass |
+| 5 | S: buttons Buyer sees after delivery | STAT justified, Not STAT-worthy | STAT justified, Not STAT-worthy | Pass |
+| 6 | S: Buyer reviews: STAT justified (status unchanged) | Fulfilled | Fulfilled | Pass |
 | 7 | S: buttons Buyer sees after review | none | none | Pass |
 | 8 | R: buttons Buyer sees | Approve, Reject | Approve, Reject | Pass |
 | 9 | R: Dispatch tries to approve | refused | refused | Pass |
@@ -151,6 +151,30 @@ Case 10 was added after spotting a gap: the per-line check would have paid the s
 system re-billed them under a new invoice number. The over-receipt check now counts everything already billed on
 the PO line. Cases 11 and 12 prove the order of documents doesn't matter: an invoice that arrives first is held,
 and released by the system, with a logged reason, the moment the goods are received.
+
+### STAT audit (`test_stat_audit.sql`)
+
+STAT is never blocked for being STAT, but it must say why, and a Buyer judges the reason afterwards. A and B are
+STATs with a reason.
+
+| Step | Check | Expected | Result |
+| --- | --- | --- | --- |
+| 1 | STAT with no reason | refused | Pass |
+| 2 | STAT, reason Other, blank note | refused | Pass |
+| 3 | Regular with a STAT reason | refused | Pass |
+| 4 | STAT, reason Other, with a note | accepted | Pass |
+| 5 | STAT, reason Patient waiting | accepted | Pass |
+| 6 | Second STAT, reason Procedure starting | accepted | Pass |
+| 7 | A: verdict buttons a Buyer sees | STAT justified, Not STAT-worthy | Pass |
+| 8 | A: verdict buttons Dispatch sees | none | Pass |
+| 9 | A: Not STAT-worthy with no note | refused | Pass |
+| 10 | A: Not STAT-worthy with a note (status unchanged) | Approved | Pass |
+| 11 | A: verdict buttons after the verdict | none | Pass |
+| 12 | B: STAT justified, recorded in the history | STAT_JUSTIFIED | Pass |
+
+Step 2 caught a real bug while building: "Other" with an empty note was first accepted, because in SQL a check on a
+missing (NULL) value comes out unknown, and a check constraint lets unknown through. The fix counts an empty note as
+zero characters.
 
 ### AP Clerk rules (`test_ap_actions.sql`)
 

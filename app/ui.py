@@ -61,6 +61,11 @@ LABELS = {
     "NO_RECEIPT": "No receipt", "UOM_NO_CONVERSION": "Unit not convertible", "UOM_CONVERTED": "Matched after conversion",
     "MATCHED": "Matched", "ON_CALL_ADMIN": "On-Call Admin", "AP_CLERK": "AP Clerk", "SYSTEM": "System",
     "CALL_CENTER": "Call center", "CALL_CENTER_AGENT": "Call-Center Agent",
+    # STAT audit: the nurse's reason and the Buyer's verdict.
+    "PATIENT_WAITING": "Patient waiting now", "PROCEDURE_STARTING": "Procedure about to start",
+    "CODE_OR_RAPID_RESPONSE": "Code or rapid response", "OTHER": "Other", "NOT_RECORDED": "Not recorded",
+    "STAT_JUSTIFIED": "STAT justified", "STAT_NOT_JUSTIFIED": "Not STAT-worthy", "POST_REVIEW": "Reviewed",
+    "REVIEW": "Review", "OK": "OK", "HIGH_SHARE": "High share: review more", "TOO_FEW": "Too few reviews",
 }
 
 

@@ -49,10 +49,11 @@ recorded on every action.
 | F9a | Warn (don't block) when the same unit already has an open request for the same item, size and type from the last **30 min** | Complete |
 | F10 | Send approved requests to a **mock ERP** with an idempotency key, retrying failures (1 s, 2 s, 4 s) and queuing what still fails. A retry after a lost reply must return the existing ERP record, never a second one | Complete |
 | F11 | **Three-way match** invoice, PO and receipt after converting to base units, with reason codes. Billing is checked cumulatively, so the same goods billed again under a new invoice number are caught. Each invoice line is matched the moment it arrives, and re-matched when its goods are received | Complete |
-| F12 | Dashboards: false exceptions avoided by unit-of-measure conversion, ERP integration health, requests by path, STAT overuse by unit (over 20%, from 20 requests), and a simulated comparison of the direct and call-center paths | Complete |
+| F12 | Dashboards: false exceptions avoided by unit-of-measure conversion, ERP integration health, requests by path, the STAT audit by unit (see F16), and a simulated comparison of the direct and call-center paths | Complete |
 | F13 | AP Clerk approves, holds or rejects each exception. Approving needs a written reason. Every decision is logged. An exception that matches once its goods arrive is released automatically, logged as SYSTEM | Complete |
 | F14 | An approved non-stock requisition creates a purchase order in the mock ERP, so a nurse's request can be followed to its PO, receipt and invoice | Complete |
 | F15 | Anyone can build the whole database, with demo data, from an empty Supabase project in one command | Complete |
+| F16 | **STAT audit.** STAT is never blocked, but every STAT must give a reason (patient waiting, procedure starting, code or rapid response, or other with a note). A Buyer reviews each STAT afterwards: **justified** or **not STAT-worthy** (a note is required). The dashboard flags a unit when more than 25% of its reviewed STATs weren't STAT-worthy (from 5 reviews); before that, a STAT share over 20% (from 20 requests) means "review more" | Complete |
 
 ## Non-functional requirements
 

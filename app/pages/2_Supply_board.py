@@ -20,6 +20,8 @@ BUTTONS = {
     "APPROVE": "Approve",
     "REJECT": "Reject",
     "POST_REVIEW": "Mark reviewed",
+    "STAT_JUSTIFIED": "STAT justified",
+    "STAT_NOT_JUSTIFIED": "Not STAT-worthy",
 }
 # Monochrome Material icons (built into Streamlit), the style enterprise software uses.
 ICONS = {
@@ -29,6 +31,8 @@ ICONS = {
     "APPROVE": ":material/thumb_up:",
     "REJECT": ":material/block:",
     "POST_REVIEW": ":material/rate_review:",
+    "STAT_JUSTIFIED": ":material/verified:",
+    "STAT_NOT_JUSTIFIED": ":material/report:",
 }
 BOARD_ROLES = ("DISPATCH", "BUYER", "ON_CALL_ADMIN")
 
@@ -42,8 +46,9 @@ if role not in BOARD_ROLES:
 def do_action(request_id: int, action: str) -> None:
     """Runs before the page redraws, so the list below already shows the result."""
     try:
-        execute("select act_on_request(%s, %s, %s)", (request_id, action, role))
-        st.session_state.board_message = ("success", f"Request #{request_id}: {BUTTONS[action]} done.")
+        note = st.session_state.get(f"review-note-{request_id}", "").strip() or None
+        execute("select act_on_request(%s, %s, %s, %s)", (request_id, action, role, note))
+        st.session_state.board_message = ("success", f"Request #{request_id}: {BUTTONS[action]} recorded.")
     except psycopg.Error as error:
         st.session_state.board_message = ("error", error.diag.message_primary or str(error))
 
@@ -59,6 +64,7 @@ def board() -> None:
         select * from (
             select r.request_id, r.request_type, r.status, r.route, r.quantity || ' ' || r.uom as qty,
                    u.unit_code, i.brand_name, r.requested_by, r.on_behalf_of, erp_label(r.request_id) as erp,
+                   r.stat_reason, r.stat_reason_note,
                    s.sla_flag, s.elapsed_min, s.target_min, s.highest_page_level,
                    (select string_agg(a.action, ',' order by a.action)
                     from allowed_actions(r.request_id, %(role)s) a) as actions
@@ -109,6 +115,12 @@ def board() -> None:
             agent = " (entered by call center)" if r.on_behalf_of else ""
             st.caption(f"{label(r.route)} · {timing}{paged} · for {r.requested_by}{agent}"
                        f" · ERP: {r.erp}")
+            if pd.notna(r.stat_reason):   # pandas gives NaN (which counts as true) for a missing value
+                note = f" · “{html.escape(r.stat_reason_note)}”" if pd.notna(r.stat_reason_note) else ""
+                st.markdown(f"**Why STAT:** {label(r.stat_reason)}{note}")
+            if "STAT_NOT_JUSTIFIED" in r.actions:   # the Buyer's verdict; "not STAT-worthy" needs a reason
+                st.text_input("Review note (required for Not STAT-worthy)", key=f"review-note-{r.request_id}",
+                              max_chars=200, placeholder="e.g. routine restock; Emergency Replenishment fits")
             with st.container(horizontal=True):   # buttons sit side by side at their natural width
                 for action in r.actions.split(","):
                     st.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",

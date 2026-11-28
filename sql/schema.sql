@@ -117,11 +117,25 @@ create table if not exists requests (
 );
 comment on table requests is 'SYNTHETIC: simulated supply requests.';
 
+-- STAT audit: every STAT says why it is urgent. STAT is never blocked for being STAT (a patient may be waiting);
+-- the reason is what the Buyer's after-the-fact review judges. Added after v1.0, so it's an ALTER that also
+-- upgrades an existing database. STATs created before reasons existed are marked NOT_RECORDED.
+alter table requests add column if not exists stat_reason text;
+alter table requests add column if not exists stat_reason_note text;   -- free text; required when the reason is OTHER
+update requests set stat_reason = 'NOT_RECORDED' where request_type = 'STAT' and stat_reason is null;
+alter table requests drop constraint if exists requests_stat_reason_check;
+alter table requests add constraint requests_stat_reason_check check (
+    (request_type = 'STAT') = (stat_reason is not null)   -- STAT needs a reason; other types have none
+    and (stat_reason is null or stat_reason in
+         ('PATIENT_WAITING', 'PROCEDURE_STARTING', 'CODE_OR_RAPID_RESPONSE', 'OTHER', 'NOT_RECORDED'))
+    and (stat_reason is distinct from 'OTHER' or length(trim(coalesce(stat_reason_note, ''))) > 0)   -- "Other" must say what (an empty note counts as none)
+);
+
 -- SYNTHETIC: every change to a request, one row per event. Append-only: rows are added, never edited.
 create table if not exists request_events (
     event_id     bigint generated always as identity primary key,
     request_id   bigint not null references requests (request_id),
-    event_type   text not null,   -- e.g. 'SUBMITTED', 'ACKNOWLEDGED', 'APPROVED', 'POST_REVIEW'
+    event_type   text not null,   -- e.g. 'SUBMITTED', 'ACKNOWLEDGED', 'APPROVED', 'POST_REVIEW', 'STAT_NOT_JUSTIFIED'
     from_status  text,
     to_status    text,
     actor_role   text not null check (actor_role in (

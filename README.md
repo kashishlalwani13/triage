@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-d9b37c)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-4b5563)
 ![PostgreSQL on Supabase](https://img.shields.io/badge/PostgreSQL-Supabase-4b5563)
-![Tests: 53 of 53](https://img.shields.io/badge/tests-53%20of%2053%20pass-2e7d32)
+![Tests: 65 of 65](https://img.shields.io/badge/tests-65%20of%2065%20pass-2e7d32)
 
 **Live demo:** https://triage-demo.streamlit.app  ·  Status: working prototype
 
@@ -20,6 +20,8 @@ of measure.
   Regular requests over the limit go to a Buyer.
 - **Escalates** STAT requests nobody acts on: Dispatch → Buyer (5 min) → On-Call Supply Chain Administrator (15 min),
   on a schedule inside the database.
+- **Audits STAT instead of blocking it:** every STAT must say why, a Buyer judges the reason afterwards (justified or
+  not STAT-worthy, with a note), and the dashboard shows each unit's not-STAT-worthy rate.
 - **Sends to a mock ERP without duplicates:** every request carries an idempotency key, retries wait 1 s, 2 s, 4 s,
   and what still fails goes to an error queue. A retry after a lost reply gets the existing order back.
 - **Three-way matches invoices in base units,** so "1 box at $50" and "100 each at $0.50" match instead of raising
@@ -45,7 +47,7 @@ flowchart LR
 | 100 synthetic requests through the real HTTP path, with the mock ERP failing on purpose | 105 calls, 5 timeouts retried, 3 retries got back an order the ERP had already saved, **0 duplicate orders** |
 | 64 synthetic invoice lines for real FDA devices, matched with and without unit conversion | **24 exceptions vs 39**: conversion avoided **15 false exceptions** ($7,588.85 not held for no reason), and found every planted problem |
 | One simulated week (840 synthetic requests) through both paths, same random draws | Direct: 1.6 min median to the ERP, 0% item or unit errors. Call center: 4.7–4.8 min, 2.6–5.3% item or unit errors |
-| Test suites (expected vs actual, run against the database) | **53 of 53 checks pass** across seven suites, also on a fresh project built by the setup script |
+| Test suites (expected vs actual, run against the database) | **65 of 65 checks pass** across eight suites (53 of them also on a fresh project built by the setup script) |
 
 These come from the seeded demo data, so `python src/setup_database.py` on a fresh project reproduces them exactly.
 The live demo's dashboard moves on from there as visitors submit requests and new deliveries and invoices arrive.
@@ -75,7 +77,7 @@ Details, secrets and troubleshooting: [docs/05_setup_and_deployment.md](docs/05_
    Queued to an order number.
 2. Sidebar → **Dispatch** → **Supply board** → **Acknowledge**, then **Delivered**.
 3. Sidebar → **AP Clerk** → **Invoice match** → try **Approve payment** without a reason (refused), then with one.
-4. **Dashboard** → false exceptions avoided, ERP retries, STAT use by unit, and the simulated path comparison.
+4. **Dashboard** → false exceptions avoided, ERP retries, the STAT audit by unit, and the simulated path comparison.
 
 ## Documentation
 
@@ -84,7 +86,7 @@ Details, secrets and troubleshooting: [docs/05_setup_and_deployment.md](docs/05_
 | Requirements | [docs/01_requirements.md](docs/01_requirements.md) |
 | Design | [docs/02_design.md](docs/02_design.md): architecture, data model, flows, ERP integration, matching, decisions |
 | User guide | [docs/03_user_guide.md](docs/03_user_guide.md) |
-| Testing | [docs/04_testing.md](docs/04_testing.md): 53 of 53 checks passing, plus the proof runs |
+| Testing | [docs/04_testing.md](docs/04_testing.md): 65 of 65 checks passing, plus the proof runs |
 | Setup and deployment | [docs/05_setup_and_deployment.md](docs/05_setup_and_deployment.md) |
 | Status and roadmap | [docs/06_status_and_roadmap.md](docs/06_status_and_roadmap.md) |
 
@@ -106,8 +108,6 @@ simulation, not a product in use at any hospital.
 
 - **Credit notes:** release over-billed and price-variance invoices automatically when the supplier's credit arrives.
 - **Error-queue screen:** retry or resolve integration errors from the app instead of SQL.
-- **STAT audit:** a required "why STAT" reason, a Buyer verdict (justified or not) on the after-the-fact review, and
-  an unjustified-STAT rate per unit. STAT is never blocked at submit; misuse is found by auditing afterwards.
 - **Packaging lookup:** type any medical device and see its FDA packaging as a conversion chart (case, box, each).
 - **Real login:** in production, roles would come from the hospital's single sign-on groups; the role switcher
   stands in for that here.

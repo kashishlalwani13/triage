@@ -6,6 +6,7 @@ are decided by the database triggers in sql/request_rules.sql.
 
 import uuid
 
+import pandas as pd
 import psycopg
 import streamlit as st
 
@@ -17,6 +18,9 @@ REQUEST_TYPES = {
     "EMERGENCY_REPLENISHMENT": "Missed the normal par run; needed before the next one. Skips approval.",
     "REGULAR": "Normal request. Over the approval limit, a Buyer approves it.",
 }
+
+# Why a STAT is urgent. Required for STAT; the Buyer's after-the-fact review judges it (sql/schema.sql has the list).
+STAT_REASONS = ["PATIENT_WAITING", "PROCEDURE_STARTING", "CODE_OR_RAPID_RESPONSE", "OTHER"]
 
 role = setup_page("Request supplies")
 
@@ -91,6 +95,15 @@ request_type = st.radio(
     format_func=label,
 )
 
+# STAT is never blocked, but it must say why. A Buyer reviews every STAT afterwards and judges the reason.
+stat_reason, stat_note = None, None
+if request_type == "STAT":
+    col_reason, col_note = st.columns(2)
+    stat_reason = col_reason.selectbox("Why is this STAT?", STAT_REASONS, format_func=label)
+    stat_note = col_note.text_input("What's happening" + (" (required)" if stat_reason == "OTHER" else " (optional)"),
+                                    max_chars=120, placeholder="e.g. patient in bay 4 needs it for a line change")
+    stat_note = stat_note.strip() or None
+
 
 # ---------- 3. Before submitting: cost and par check ----------
 cost = query("select request_cost(%s, %s, %s) as cost", (int(item_id), int(quantity), uom)).cost[0]
@@ -136,17 +149,19 @@ if not st.session_state.get("locked"):
         )
         confirmed = st.checkbox("This is a separate need. Submit anyway.")
 
-    if st.button("Submit request", type="primary", disabled=not (nurse_name.strip() and confirmed)):
+    reason_ok = stat_reason != "OTHER" or stat_note   # "Other" must say what (the database checks this too)
+    if st.button("Submit request", type="primary", disabled=not (nurse_name.strip() and confirmed and reason_ok)):
         try:
             execute(
                 """
                 insert into requests (idempotency_key, unit_id, item_id, quantity, uom, request_type, path,
-                                      requested_by, entered_by_role, on_behalf_of)
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                      requested_by, entered_by_role, on_behalf_of, stat_reason, stat_reason_note)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 on conflict (idempotency_key) do nothing
                 """,
                 (form_key, int(unit_id), int(item_id), int(quantity), uom, request_type,
-                 "CALL_CENTER" if on_behalf else "DIRECT", nurse_name.strip(), role, on_behalf),
+                 "CALL_CENTER" if on_behalf else "DIRECT", nurse_name.strip(), role, on_behalf,
+                 stat_reason, stat_note),
             )
             st.session_state.last_key = form_key
             st.session_state.locked = True
@@ -161,6 +176,7 @@ def show_receipt() -> None:
     receipt = query(
         """
         select r.request_id, r.request_type, r.route, r.status, erp_label(r.request_id) as erp,
+               r.stat_reason, r.stat_reason_note,
                (select note from request_events e where e.request_id = r.request_id and e.event_type = 'TRIAGED') as reason,
                (select string_agg('Level ' || p.level || ' ' || replace(p.paged_role, '_', ' '), ', ' order by p.level)
                 from pages p where p.request_id = r.request_id) as paged
@@ -179,6 +195,9 @@ def show_receipt() -> None:
             c3.metric("Paged", r.paged or "Nobody (not STAT)")
             c4.metric("ERP order", r.erp)
             st.caption(f"Why: {r.reason}")
+            if pd.notna(r.stat_reason):   # pandas gives NaN (which counts as true) for a missing value
+                st.caption(f"STAT reason: {label(r.stat_reason)}" + (f" · {r.stat_reason_note}" if pd.notna(r.stat_reason_note) else "")
+                           + ". A Buyer reviews every STAT afterwards.")
             # Inside a self-refreshing fragment, so reload the whole page to unlock the form above.
             if st.button("New request", icon=":material/add:"):
                 start_new_request()

@@ -6,10 +6,10 @@ delete from pages          where request_id in (select request_id from requests 
 delete from request_events where request_id in (select request_id from requests where requested_by like 'ACTION TEST%');
 delete from requests       where requested_by like 'ACTION TEST%';
 
-insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role)
+insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, stat_reason)
 select (select unit_id from units where unit_code = 'ICU'),
        (select min(item_id) from items where item_type = 'STOCK'),
-       5, 'EA', 'STAT', 'DIRECT', 'ACTION TEST S', 'NURSE';
+       5, 'EA', 'STAT', 'DIRECT', 'ACTION TEST S', 'NURSE', 'PATIENT_WAITING';
 
 insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role)
 select (select unit_id from units where unit_code = '4W'), c.item_id,
@@ -34,10 +34,10 @@ insert into results select 3, 'S: Dispatch acknowledges', 'ACKNOWLEDGED',
     act_on_request((select id from s), 'ACKNOWLEDGE', 'DISPATCH');
 insert into results select 4, 'S: Dispatch delivers', 'FULFILLED',
     act_on_request((select id from s), 'FULFILL', 'DISPATCH');
-insert into results select 5, 'S: buttons Buyer sees after delivery', 'POST_REVIEW',
+insert into results select 5, 'S: buttons Buyer sees after delivery', 'STAT_JUSTIFIED, STAT_NOT_JUSTIFIED',
     (select string_agg(action, ', ' order by action) from allowed_actions((select id from s), 'BUYER'));
-insert into results select 6, 'S: Buyer reviews (status unchanged)', 'FULFILLED',
-    act_on_request((select id from s), 'POST_REVIEW', 'BUYER', 'STAT justified');
+insert into results select 6, 'S: Buyer reviews: STAT justified (status unchanged)', 'FULFILLED',
+    act_on_request((select id from s), 'STAT_JUSTIFIED', 'BUYER');
 insert into results select 7, 'S: buttons Buyer sees after review', 'none',
     coalesce((select string_agg(action, ', ' order by action) from allowed_actions((select id from s), 'BUYER')), 'none');
 insert into results select 8, 'R: buttons Buyer sees', 'APPROVE, REJECT',

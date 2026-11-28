@@ -78,7 +78,7 @@ Useful extras:
 - `python src/simulate_procurement.py --stream 10`: for 10 minutes, adds a synthetic delivery and invoice every
   10 seconds, including for POs created from nurses' requests, so you can watch matching and automatic release live.
 - `python src/call_center_sim.py`: re-runs the direct vs call-center simulation.
-- Tests: `python src/run_sql.py sql/tests/<file>.sql` (seven suites).
+- Tests: `python src/run_sql.py sql/tests/<file>.sql` (eight suites).
 
 ## 5. Change the rules
 

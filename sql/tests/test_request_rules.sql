@@ -31,16 +31,18 @@ order by c.base_units_per_uom * i.unit_price desc
 limit 1;
 
 -- C: STAT during business hours (Monday 10:00).
-insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at)
+insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at,
+                      stat_reason)
 select (select unit_id from units where unit_code = 'ICU'),
        (select min(item_id) from items where category = 'IV_CATHETER'),
-       5, 'EA', 'STAT', 'DIRECT', 'TEST C', 'NURSE', '2026-11-16 10:00 America/Chicago';
+       5, 'EA', 'STAT', 'DIRECT', 'TEST C', 'NURSE', '2026-11-16 10:00 America/Chicago', 'PATIENT_WAITING';
 
 -- D: STAT after hours (Saturday 22:00).
-insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at)
+insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at,
+                      stat_reason)
 select (select unit_id from units where unit_code = 'ED'),
        (select min(item_id) from items where category = 'IV_CATHETER'),
-       5, 'EA', 'STAT', 'DIRECT', 'TEST D', 'NURSE', '2026-11-14 22:00 America/Chicago';
+       5, 'EA', 'STAT', 'DIRECT', 'TEST D', 'NURSE', '2026-11-14 22:00 America/Chicago', 'PATIENT_WAITING';
 
 -- Show what the desk decided for each.
 select r.requested_by as test, r.request_type, i.item_type, r.quantity || ' ' || r.uom as qty,

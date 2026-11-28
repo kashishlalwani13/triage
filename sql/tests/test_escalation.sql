@@ -13,11 +13,13 @@ delete from pages          where request_id in (select request_id from requests 
 delete from request_events where request_id in (select request_id from requests where requested_by like 'CLOCK TEST%');
 delete from requests       where requested_by like 'CLOCK TEST%';
 
-insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at)
+insert into requests (unit_id, item_id, quantity, uom, request_type, path, requested_by, entered_by_role, submitted_at,
+                      stat_reason)
 select (select unit_id from units where unit_code = 'ICU'),
        (select min(item_id) from items where category = 'IV_CATHETER'),
        5, 'EA', 'STAT', 'DIRECT', 'CLOCK TEST ' || t.name, 'NURSE',
-       now() - t.minutes_ago * interval '1 minute' * setting('clock.seconds_per_minute')::numeric / 60
+       now() - t.minutes_ago * interval '1 minute' * setting('clock.seconds_per_minute')::numeric / 60,
+       'PATIENT_WAITING'
 from (values ('E', 2), ('F', 6), ('G', 16), ('H', 16), ('I', 20)) as t(name, minutes_ago);
 
 -- Same starting point whatever time you run this: Dispatch (level 1) was paged on arrival.

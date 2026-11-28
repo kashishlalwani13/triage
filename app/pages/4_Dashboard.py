@@ -74,25 +74,28 @@ with tab_requests:
     requests["target met % (closed)"] = requests["target met % (closed)"].map(percent)
     st.dataframe(requests, hide_index=True, width="stretch")
 
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Escalation pages by level**")
-        pages = check("dashboard_pages")
-        if pages.empty:
-            st.caption("No pages yet.")
-        else:
-            pages["paged"] = pages["paged"].map(label)
-            st.dataframe(pages.rename(columns={"last_7_days": "last 7 days"}), hide_index=True,
-                         width="stretch")   # three numbers read better as a table
-    with right:
-        st.markdown("**STAT share by unit** (flagged above 20%, once a unit has 20 requests)")
-        stat = check("stat_share_by_unit")
-        stat["review_stat_use"] = stat["review_stat_use"].map({True: "Review", False: "OK"}).fillna("Too few")
-        stat["stat_pct"] = stat["stat_pct"].map(percent)
-        st.dataframe(stat.rename(columns={"stat_pct": "STAT share", "review_stat_use": "flag"}),
-                     hide_index=True, width="stretch")
-    st.caption("A high STAT share is a prompt for a conversation with the unit, not proof of misuse. Targets are "
-               "design choices. Source: dashboard_requests.sql, dashboard_pages.sql, stat_share_by_unit.sql.")
+    st.markdown("**Escalation pages by level**")
+    pages = check("dashboard_pages")
+    if pages.empty:
+        st.caption("No pages yet.")
+    else:
+        pages["paged"] = pages["paged"].map(label)
+        st.dataframe(pages.rename(columns={"last_7_days": "last 7 days"}), hide_index=True,
+                     width="stretch")   # three numbers read better as a table
+
+    st.markdown("**STAT audit by unit**")
+    st.caption("STAT is never blocked. A Buyer reviews each STAT afterwards and judges the nurse's reason. A unit is "
+               "flagged when more than 25% of its reviewed STATs weren't STAT-worthy (from 5 reviews). Until then, a "
+               "STAT share above 20% (from 20 requests) means: review more of its STATs.")
+    audit = check("stat_audit_by_unit")
+    for column in ("stat_pct", "not_justified_pct"):
+        audit[column] = audit[column].map(percent)
+    audit["flag"] = audit["flag"].map(label)
+    st.dataframe(audit.rename(columns={"stat_pct": "STAT share", "reviewed": "STATs reviewed",
+                                       "not_justified": "not STAT-worthy", "not_justified_pct": "not STAT-worthy %"}),
+                 hide_index=True, width="stretch")
+    st.caption("A flag is a prompt for a conversation with the unit, not proof of misuse. Targets and limits are "
+               "design choices. Source: dashboard_requests.sql, dashboard_pages.sql, stat_audit_by_unit.sql.")
 
 # ---------- 4. Direct vs call center, simulated (path_comparison.sql) ----------
 with tab_paths:

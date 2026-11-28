@@ -39,7 +39,7 @@ TILES = [
      "pages/2_Supply_board.py", ":material/view_kanban:"),
     ("Invoice match", "Three-way match after unit conversion, so 1 BX and 100 EA match. AP Clerk works exceptions.",
      "pages/3_Invoice_match.py", ":material/receipt_long:"),
-    ("Dashboard", "False exceptions avoided, ERP retries without duplicates, STAT use by unit.",
+    ("Dashboard", "False exceptions avoided, ERP retries without duplicates, STAT audit by unit.",
      "pages/4_Dashboard.py", ":material/monitoring:"),
 ]
 for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):

@@ -13,7 +13,7 @@ and every action is recorded with it. All data except FDA device details is simu
 | **Request supplies** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
 | **Supply board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
 | **Invoice match** | AP Clerk (anyone can view) | Three-way match results and the exceptions to approve, hold or reject |
-| **Dashboard** | Anyone | Invoice control, ERP integration health, requests and STAT use, and a simulated direct vs call-center comparison |
+| **Dashboard** | Anyone | Invoice control, ERP integration health, requests and the STAT audit, and a simulated direct vs call-center comparison |
 | **Documentation** | Anyone | This documentation |
 
 ## As a Nurse: submit a request
@@ -28,6 +28,9 @@ and every action is recorded with it. All data except FDA device details is simu
    - **STAT**: a patient is affected and needs it now. Skips approval and pages someone straight away.
    - **Emergency Replenishment**: the unit missed its normal restock and needs it before the next one.
    - **Regular**: a normal request. Over $1,000, a Buyer must approve it.
+
+   For **STAT**, say **why**: patient waiting now, procedure about to start, code or rapid response, or other (then
+   describe it). STAT is never blocked; a Buyer reviews every STAT afterwards and judges the reason.
 6. Check the **estimated cost** and the **par check**. A yellow warning means you'd go over the par level. You can
    still submit; it's a nudge, not a block.
 7. Press **Submit request**. The receipt shows:
@@ -63,7 +66,8 @@ Each card shows urgency, status and target, with a colored edge (burgundy = STAT
 | Delivered | Dispatch (stock requests); On-Call (STAT stock) | Approved or acknowledged | Fulfilled. Closes the request |
 | Expedited with supplier | Buyer (STAT and Emergency requisitions); On-Call (STAT requisitions) | Approved or acknowledged | Expedited. Closes the request |
 | Approve / Reject | Buyer | Pending approval | Approved (goes to the queue) or Rejected |
-| Mark reviewed | Buyer | Any STAT or Emergency request, once | Logs the after-the-fact review; status unchanged |
+| STAT justified / Not STAT-worthy | Buyer | Any STAT, once | The verdict on the nurse's reason; Not STAT-worthy needs a review note. Status unchanged |
+| Mark reviewed | Buyer | Any Emergency request, once | Logs the after-the-fact review; status unchanged |
 
 If a button is pressed that the rules don't allow (for example, two people act at once), the database refuses
 and the board explains why.
@@ -107,8 +111,9 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
 - **ERP integration**: requests sent, calls made including retries, failed calls, retries where the ERP already
   had the order, duplicate ERP orders (expected: zero), the error queue, and POs created from requests.
 - **Requests, STAT and escalation**: this demo's requests by type and path with the share that met its target,
-  escalation pages by level, and the STAT share by unit, flagged above 20% once a unit has at least 20 requests
-  (fewer than that is too few to judge).
+  escalation pages by level, and the **STAT audit by unit**: how many of each unit's STATs were reviewed and how many
+  weren't STAT-worthy. Flagged above 25% (from 5 reviews); before that, a STAT share over 20% (from 20 requests)
+  says "review more".
 - **Direct vs call center (simulated)**: one synthetic week of requests sent through both paths: minutes from
   need to ERP, target met, and item, unit and quantity errors. The phone queue and error rates are assumptions in
   `config/settings.yaml`; the direct path's system time is measured from this system. A simulation, not a
@@ -118,8 +123,8 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
 
 1. **Nurse** → Request supplies → any item → **STAT** → Submit. Note who was paged.
 2. **Dispatch** → Supply board. The STAT request is at the top. Press **Acknowledge**, then **Delivered**.
-3. **Buyer** → Supply board. The same request now offers **Mark reviewed**: STAT skipped approval, so a Buyer
-   reviews it afterward.
+3. **Buyer** → Supply board. The same request shows the nurse's reason and offers **STAT justified** or **Not
+   STAT-worthy** (try it without a note: refused). STAT skipped approval, so a Buyer judges it afterward.
 4. **Nurse** → submit a **Regular** request for a whole case of an expensive non-stock item. It's over $1,000, so
    it goes to **Pending approval**.
 5. **Buyer** → **Approve** it.
