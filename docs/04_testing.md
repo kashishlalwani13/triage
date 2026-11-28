@@ -221,7 +221,8 @@ three paths: everything by phone, everything by form, and mixed (STAT by phone, 
 queue (3 agents in business hours, 1 after hours, STAT answered first), a 3–6 minute call and small entry-error
 rates, all assumptions in `config/settings.yaml`. The form's time in the system is measured from this system's own
 integration log. Each request draws its randomness once and every path reuses it; staffing is the same on every
-path. Run on 2026-11-27.
+path. Run on 2026-11-27 on a fresh project. The form times include this system's measured send time, so another
+database can differ slightly: the live demo shows 1.5 min where this run shows 1.6.
 
 | Path | Calls agents take | STAT median min to ERP | STAT 90th pct | Target met | Item or unit error |
 | --- | --- | --- | --- | --- | --- |

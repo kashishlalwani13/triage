@@ -47,7 +47,7 @@ flowchart LR
 | --- | --- |
 | 100 synthetic requests through the real HTTP path, with the mock ERP failing on purpose | 105 calls, 5 timeouts retried, 3 retries got back an order the ERP had already saved, **0 duplicate orders** |
 | 64 synthetic invoice lines for real FDA devices, matched with and without unit conversion | **24 exceptions vs 39**: conversion avoided **15 false exceptions** ($7,588.85 not held for no reason), and found every planted problem |
-| One simulated week (840 synthetic requests) through three paths, same random draws | Phone only: 840 calls, 4.8% item or unit errors. **Mixed (STAT by phone, the rest by form): 116 calls (86% fewer), 0.6% errors.** Form only: 0 calls, 0%. A STAT reaches the ERP in 4.5 min (median) by phone on both phone paths, 1.6 min by form |
+| One simulated week (840 synthetic requests) through three paths, same random draws | Phone only: 840 calls, 4.8% item or unit errors. **Mixed (STAT by phone, the rest by form): 116 calls (86% fewer), 0.6% errors.** Form only: 0 calls, 0%. A STAT reaches the ERP in 4.5 min (median) by phone on both phone paths, 1.5–1.6 min by form (it includes this system's measured send time, which differs slightly between databases) |
 | Test suites (expected vs actual, run against the database) | **65 of 65 checks pass** across eight suites (53 of them also on a fresh project built by the setup script) |
 
 These come from the seeded demo data, so `python src/setup_database.py` on a fresh project reproduces them exactly.
