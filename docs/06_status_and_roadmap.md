@@ -28,6 +28,8 @@ demo only after it's tested.
 | --- | --- |
 | Credit notes | Over-billed and price-variance invoices released automatically when the supplier's credit note arrives |
 | Error-queue screen | Retry or resolve integration errors from the app instead of SQL |
+| STAT audit | A required "why STAT" reason, a justified / not justified verdict on the Buyer's review, and an unjustified-STAT rate per unit. STAT is never blocked at submit |
+| Packaging lookup | Any medical device's FDA packaging shown as a conversion chart (case, box, each) |
 | Real login | Single sign-on with roles from the identity provider |
 
 ## Known limits (and what production would do)

@@ -10,6 +10,8 @@
 
 **Live demo:** https://triage-demo.streamlit.app  ·  Status: working prototype
 
+![Invoice match: exceptions an AP Clerk works, after unit conversion avoided the false ones](docs/images/invoice_match.png)
+
 Nurses request supplies directly instead of phoning a supply call center. The database triages every request the
 moment it's saved, sends approved requests to an ERP safely, and checks supplier invoices after converting units
 of measure.
@@ -104,7 +106,11 @@ simulation, not a product in use at any hospital.
 
 - **Credit notes:** release over-billed and price-variance invoices automatically when the supplier's credit arrives.
 - **Error-queue screen:** retry or resolve integration errors from the app instead of SQL.
-- **Real login:** single sign-on with roles from the identity provider, and row-level policies per role.
+- **STAT audit:** a required "why STAT" reason, a Buyer verdict (justified or not) on the after-the-fact review, and
+  an unjustified-STAT rate per unit. STAT is never blocked at submit; misuse is found by auditing afterwards.
+- **Packaging lookup:** type any medical device and see its FDA packaging as a conversion chart (case, box, each).
+- **Real login:** in production, roles would come from the hospital's single sign-on groups; the role switcher
+  stands in for that here.
 - **Pilot measurement:** replace the simulated path comparison with before-and-after data from one unit.
 
 ## How it was built
@@ -119,4 +125,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): setup, where rules live, how to test, an
 
 ## License
 
-MIT
+[MIT](LICENSE), © 2026 Kashish Lalwani. Free to use, change and share; keep the copyright notice in copies.
+Device data comes from the FDA's public GUDID database; everything else in the demo is synthetic.
