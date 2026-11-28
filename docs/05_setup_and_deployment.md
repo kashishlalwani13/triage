@@ -120,5 +120,5 @@ Work happens on a `dev` branch and is merged into `main` when tested, so the liv
 | ERP order stays "Queued" | The worker isn't running, or the secret key is missing | Check `SUPABASE_URL` and `SUPABASE_SECRET_KEY`; the app log says "ERP worker started" |
 | A request shows "Failed: in error queue" | Every retry failed | See `integration_errors` and `integration_log` for the error |
 | Setup says "has no line starting with DATABASE_URL=" | The env file has the connection string without its name | Start the line with `DATABASE_URL=` |
-| Every card on the board is "Breached" | Demo requests were left open for days | Run `python src/run_sql.py sql/refresh_demo.sql`: open requests look recent again (nothing is deleted) |
+| Every card on the board is "Breached" | Demo requests were left open for days | A daily job (05:00 Chicago) refreshes requests older than a day; to do it now: `python src/run_sql.py sql/refresh_demo.sql` (nothing is deleted) |
 | Setup skipped the demo data | The database already has requests | Expected: demo data only goes into an empty database |

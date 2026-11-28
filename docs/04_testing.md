@@ -270,7 +270,9 @@ the escalation job's recent runs (`cron_runs.sql`).
 
 - **Scheduled escalation:** `cron_runs.sql` showed the job running every 10 seconds with status *succeeded*.
 - **Database lock:** `sql/checks/security_lock.sql` showed row-level security on for all 23 tables and no read
-  access for the public API role, on both the demo and the fresh project.
+  access for the public API role, on both the demo and the fresh project. On 2026-11-27 the check was extended to
+  functions and caught one: `review_actions()` (added in v1.1) was callable by the public role, because Supabase
+  grants new functions to it. Harmless (it returns a fixed list), now revoked, and every new function revokes its own.
 - **One-command setup:** `src/setup_database.py` built the fresh project in 67 seconds, all 17 steps, and every
   test suite then passed there.
 - **End to end:** with `simulate_procurement.py --stream`, POs created from nurses' requests (PO-0000xx) were

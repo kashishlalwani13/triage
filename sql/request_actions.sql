@@ -42,6 +42,10 @@ language sql immutable as $$
 $$;
 
 
+-- New functions must be locked explicitly: Supabase grants the public web API roles access to new functions.
+revoke execute on function review_actions() from public, anon, authenticated;
+
+
 -- The buttons this role may press on this request right now.
 create or replace function allowed_actions(p_request_id bigint, p_role text)
 returns table (action text, to_status text)

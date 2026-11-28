@@ -18,7 +18,7 @@ flowchart LR
 | --- | --- | --- |
 | Screens | Streamlit (Python) | Collect input, show results, refresh every 5 s. **No business rules** |
 | Rules and data | Supabase PostgreSQL | Tables, triggers, functions and views that decide routing, approval, escalation and permissions |
-| Scheduler | pg_cron (inside Postgres) | Runs the escalation check every 10 seconds |
+| Scheduler | pg_cron (inside Postgres) | Runs the escalation check every 10 seconds, and a daily demo refresh |
 | Integration | Python worker + Supabase REST | Sends approved requests to the mock ERP over HTTPS, retries, logs every attempt |
 | Rule book | `config/settings.yaml` | Limits, targets and timings, copied into a `settings` table |
 | Reference data | FDA GUDID via openFDA | Real devices and their packaging (box of 100, case of 10 boxes) |
