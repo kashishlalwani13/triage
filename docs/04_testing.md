@@ -16,7 +16,7 @@ without knowing the code.
 | **Forced outcomes** | A test-only switch makes the mock ERP fail, answer slowly or succeed on demand | ERP integration |
 | **Real path, real numbers** | 100 synthetic requests sent through the real HTTP call, then counted with SQL | ERP integration |
 | **Planted situations** | Synthetic invoices built to show known problems; the matcher must find them from the documents alone | Three-way match |
-| **Same random draws** | Each simulated request gets the same fulfilment time on both paths, so differences come only from the phone step | Path simulation |
+| **Same random draws** | Each simulated request draws its randomness once (fulfilment, call length, form time, error roll) and every path reuses it, so differences come only from the routing | Path simulation |
 | **Fresh database** | The one-command setup run against a brand-new, empty Supabase project, then every test run there | Setup |
 
 Run any test with `python src/run_sql.py sql/tests/<file>.sql`.
@@ -214,27 +214,37 @@ held only because the supplier billed in eaches against a PO in boxes or cases. 
 would have been held although the goods and price were right, was **$7,588.85**. The fresh project built on
 2026-11-22 produced exactly the same numbers, because the simulator uses a fixed seed.
 
-### Direct vs call-center paths, simulated (`sql/checks/path_comparison.sql`)
+### Phone vs form vs mixed, simulated (`sql/checks/path_summary.sql`, `path_comparison.sql`)
 
-`src/call_center_sim.py` simulated one week of synthetic requests (120 a day, fixed seed) and sent each one
-through both paths. The phone path has a queue (3 agents in business hours, 1 after hours, STAT answered first),
-a 3–6 minute call and small entry-error rates, all assumptions in `config/settings.yaml`. The direct path's time
-in the system is measured from this system's own integration log. Each request gets the same fulfilment time on
-both paths.
+`src/call_center_sim.py` simulated one week of synthetic requests (120 a day, fixed seed) and sent each one through
+three paths: everything by phone, everything by form, and mixed (STAT by phone, the rest by form). The phone has a
+queue (3 agents in business hours, 1 after hours, STAT answered first), a 3–6 minute call and small entry-error
+rates, all assumptions in `config/settings.yaml`. The form's time in the system is measured from this system's own
+integration log. Each request draws its randomness once and every path reuses it; staffing is the same on every
+path. Run on 2026-11-27.
+
+| Path | Calls agents take | STAT median min to ERP | STAT 90th pct | Target met | Item or unit error |
+| --- | --- | --- | --- | --- | --- |
+| Phone only | 840 | 4.5 | 5.8 | 99.6% | 4.8% |
+| Mixed | 116 | 4.5 | 5.7 | 99.8% | 0.6% |
+| Form only | 0 | 1.6 | 2.0 | 100.0% | 0.0% |
 
 | Type | Path | Requests | Median min to ERP | Target met | Item or unit error | Any error |
 | --- | --- | --- | --- | --- | --- | --- |
-| STAT | Direct | 115 | 1.6 | 100.0% | 0.0% | 0.0% |
-| STAT | Call center | 115 | 4.8 | 98.3% | 2.6% | 3.5% |
-| Emergency | Direct | 231 | 1.6 | 100.0% | 0.0% | 1.3% |
-| Emergency | Call center | 231 | 4.7 | 100.0% | 5.2% | 6.9% |
-| Regular | Direct | 494 | 1.6 | 100.0% | 0.0% | 0.6% |
-| Regular | Call center | 494 | 4.7 | 100.0% | 5.3% | 6.3% |
+| STAT | Phone | 116 | 4.5 | 97.4% | 4.3% | 5.2% |
+| STAT | Mixed | 116 | 4.5 | 98.3% | 4.3% | 5.2% |
+| STAT | Form | 116 | 1.6 | 100.0% | 0.0% | 1.7% |
+| Emergency | Phone | 213 | 4.6 | 100.0% | 6.6% | 7.5% |
+| Emergency | Mixed / Form | 213 | 1.5 | 100.0% | 0.0% | 0.5% |
+| Regular | Phone | 511 | 4.7 | 100.0% | 4.1% | 5.3% |
+| Regular | Mixed / Form | 511 | 1.6 | 100.0% | 0.0% | 0.6% |
 
-The honest reading: a few minutes saved rarely changes whether a target is met. The bigger difference is accuracy.
-On the direct path the form offers only catalog items and their real package sizes, so item and unit errors are
-zero; the remaining direct errors are wrong quantities. This is a simulation with stated assumptions, not a
-measurement.
+The honest reading:
+- **Mixed removes 86% of calls and almost all item and unit errors,** because routine requests come from the catalog.
+- **It does not make STAT faster.** STAT calls already jump the queue, so emptying the line barely changes their
+  wait. The case for keeping STAT on the phone is that a nurse handling a patient can call hands-free, not speed.
+- A few minutes rarely changes whether a target is met; accuracy is the bigger difference.
+- This is a simulation with stated assumptions, not a measurement.
 
 ## Data checks
 

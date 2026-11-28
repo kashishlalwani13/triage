@@ -1,6 +1,6 @@
 # Triage
 
-**Hospital supply requests and invoice control, without the phone call.**
+**Hospital supply requests and invoice control: the form for routine requests, the phone for STAT.**
 
 [![Live demo](https://img.shields.io/badge/live%20demo-Streamlit-7d2a3a)](https://triage-demo.streamlit.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-d9b37c)](LICENSE)
@@ -12,7 +12,8 @@
 
 ![Invoice match: exceptions an AP Clerk works, after unit conversion avoided the false ones](docs/images/invoice_match.png)
 
-Nurses request supplies directly instead of phoning a supply call center. The database triages every request the
+Nurses request routine supplies through a form instead of phoning a supply call center, and keep the phone for
+STAT, when their hands are full. The database triages every request the
 moment it's saved, sends approved requests to an ERP safely, and checks supplier invoices after converting units
 of measure.
 
@@ -46,11 +47,15 @@ flowchart LR
 | --- | --- |
 | 100 synthetic requests through the real HTTP path, with the mock ERP failing on purpose | 105 calls, 5 timeouts retried, 3 retries got back an order the ERP had already saved, **0 duplicate orders** |
 | 64 synthetic invoice lines for real FDA devices, matched with and without unit conversion | **24 exceptions vs 39**: conversion avoided **15 false exceptions** ($7,588.85 not held for no reason), and found every planted problem |
-| One simulated week (840 synthetic requests) through both paths, same random draws | Direct: 1.6 min median to the ERP, 0% item or unit errors. Call center: 4.7–4.8 min, 2.6–5.3% item or unit errors |
+| One simulated week (840 synthetic requests) through three paths, same random draws | Phone only: 840 calls, 4.8% item or unit errors. **Mixed (STAT by phone, the rest by form): 116 calls (86% fewer), 0.6% errors.** Form only: 0 calls, 0%. A STAT reaches the ERP in 4.5 min (median) by phone on both phone paths, 1.6 min by form |
 | Test suites (expected vs actual, run against the database) | **65 of 65 checks pass** across eight suites (53 of them also on a fresh project built by the setup script) |
 
 These come from the seeded demo data, so `python src/setup_database.py` on a fresh project reproduces them exactly.
 The live demo's dashboard moves on from there as visitors submit requests and new deliveries and invoices arrive.
+
+The simulation also corrected an assumption: moving routine requests off the phone does **not** make STAT calls
+faster in this model, because STAT calls already jump the queue. The gain is fewer calls and fewer entry errors, while
+a nurse with her hands full can still phone a STAT.
 
 The ERP run also surfaced something worth knowing: Supabase's API gateway retried failed calls on its own (one
 request reached the database as six attempts). Retries happen at layers you don't control, so being safe to repeat

@@ -37,7 +37,7 @@ tests, scripts, a future integration), are readable by an analyst, and can't be 
 | **Requests** | `requests`, `request_events`, `pages` | The request, its full history, and every escalation page |
 | **Mock ERP and AP** | `erp_requisitions`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines` | ERP records from the integration; synthetic purchase orders, receipts and invoices for matching |
 | **Logs** | `integration_log`, `integration_errors`, `match_results`, `exceptions`, `exception_actions` | Every ERP attempt, the error queue, match results (with and without conversion), and AP decisions |
-| **Simulation** | `call_center_sim_results` | One simulated week of requests, each through both paths (synthetic) |
+| **Simulation** | `call_center_sim_results` | One simulated week of requests, each through three paths: phone, form, mixed (synthetic) |
 
 **Units of measure:** `uom_conversions` maps each item and unit (EA, BX, CS) to base units, built from GUDID
 packaging. Cost, par checks and invoice matching all convert to base units first.
@@ -188,5 +188,6 @@ creates work for the AP Clerk.
 | Approving an exception needs a reason | Paying an invoice that failed matching is the riskiest AP decision; auditors ask why | One more field for the clerk |
 | Match on arrival with triggers, re-match on receipt | Invoices and goods arrive in any order; the answer should follow the documents without anyone pressing a button | Every invoice and receipt insert does a little more work |
 | Release held invoices automatically, as SYSTEM | An exception that the documents now explain shouldn't wait for a person; the release is still logged with a reason | Only `OPEN` and `HELD` exceptions are touched, so a person's decision always stands |
-| Compare the paths with a simulation, same random draws on both | There is no real call-center data. Giving each request the same fulfilment time on both paths means any difference comes from the phone step alone | A simulation with stated assumptions illustrates; it doesn't prove |
+| Compare the paths with a simulation, same random draws on every path | There is no real call-center data. Each request draws its randomness once (fulfilment, call length, form time, error roll) and every path reuses it, so differences come from the routing alone | A simulation with stated assumptions illustrates; it doesn't prove |
+| Recommend mixed: STAT by phone, the rest by form | A nurse handling a patient can phone hands-free; routine requests gain most from the form (no queue, catalog items and units) | STAT stays about 3 minutes slower to enter than by form; the simulation shows the phone queue doesn't slow it, because STAT jumps the queue |
 | One setup command, safe to re-run | A stranger can go from an empty Supabase project to a working demo; re-running never wipes data | Demo data is skipped if the database already has requests |

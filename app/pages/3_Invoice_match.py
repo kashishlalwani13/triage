@@ -10,7 +10,7 @@ import psycopg
 import streamlit as st
 
 from db import check, execute, query, setup_page
-from ui import label, pill
+from ui import details, label, pill
 
 BUTTONS = {"APPROVE": "Approve payment", "HOLD": "Hold", "REJECT": "Reject"}
 ICONS = {"APPROVE": ":material/paid:", "HOLD": ":material/pause_circle:", "REJECT": ":material/block:"}
@@ -40,11 +40,12 @@ c1.metric("Lines matched", int(summary.invoice_lines))
 c2.metric("Paid without a touch", int(summary.paid_without_a_touch))
 c3.metric("Exceptions", int(summary.exceptions))
 c4.metric("On hold", f"${summary.dollars_on_hold:,.0f}")
-st.caption(
-    f"Without unit conversion there would be **{int(summary.exceptions_without_conversion)}** exceptions. "
-    f"Conversion avoided **{int(summary.false_exceptions_avoided)}** false ones: invoices billed in eaches against "
-    "POs in boxes or cases. Same goods, same money, so they are paid instead of held."
-)
+st.caption(f"Unit conversion avoided **{int(summary.false_exceptions_avoided)}** false exceptions "
+           f"({int(summary.exceptions_without_conversion)} without it).")
+details("Each invoice line is compared with its PO and receipt **after converting all three to eaches**, so "
+        "\"1 box at $50\" and \"100 each at $0.50\" match. Then: price per each within 2% of the PO, and billed "
+        "eaches no more than received. What fails becomes an exception for the AP Clerk. Approving one needs a "
+        "written reason; every decision is logged.")
 
 if role != "AP_CLERK":
     st.info("Switch the sidebar role to **AP Clerk** to work exceptions. Everyone can view them.",
@@ -136,8 +137,8 @@ with tab_done:
 
 # ---------- Matched after conversion: what the old way would have held ----------
 with tab_converted:
-    st.caption("These invoices were billed in a different unit than the PO. After converting both to eaches they "
-               "match, so they are paid. A matcher without conversion would have held every one.")
+    st.caption("Billed in a different unit than the PO, matched after conversion, paid. Without conversion, each "
+               "would have been held.")
     converted = query("select * from converted_matches order by invoice_number")
     st.dataframe(converted.rename(columns=label), hide_index=True, width="stretch")
 

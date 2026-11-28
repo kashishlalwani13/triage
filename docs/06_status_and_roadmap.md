@@ -19,7 +19,7 @@ demo only after it's tested.
 | AP exceptions page | AP Clerk approves (with a reason), holds or rejects, with an audit trail |
 | Automatic matching and release | Invoices matched on arrival, re-matched when goods arrive; held invoices released automatically and logged as SYSTEM |
 | Request to PO | Non-stock requisitions create a PO in the mock ERP; a stream mode delivers and invoices them, so one request can be followed to its invoice |
-| Dashboard | Invoice control (including the value not held for no reason), ERP integration health, requests and escalation, STAT audit by unit, simulated direct vs call-center comparison; every number from a saved query |
+| Dashboard | Invoice control (including the value not held for no reason), ERP integration health, requests and escalation, STAT audit by unit, simulated phone vs form vs mixed comparison; every number from a saved query |
 | STAT audit | Required reason on every STAT; Buyer verdict (justified / not STAT-worthy, with a note) on the after-the-fact review; not-STAT-worthy rate and flag per unit. STAT is never blocked |
 | One-command setup | `src/setup_database.py` builds a working demo from an empty Supabase project in about a minute; tested on a fresh project |
 
@@ -44,4 +44,4 @@ demo only after it's tested.
 | The ERP worker runs inside the app and pauses while the free host sleeps | A separate always-on worker service, with alerting on the error queue |
 | The ERP is a mock function in the same database | A real ERP's API, which must honor the idempotency key (or be reconciled after the fact) |
 | Purchasing documents are synthetic, one line per PO | Real POs, receipts and invoices from the ERP and suppliers |
-| The call-center comparison is a simulation with assumed queue and error rates | Measure both paths in a pilot unit before and after |
+| The phone vs form comparison is a simulation with assumed queue and error rates | Measure the mixed setup in a pilot unit before and after |

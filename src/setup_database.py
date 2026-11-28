@@ -35,7 +35,7 @@ STEPS = [
 ]
 DEMO_STEPS = [
     ("src/simulate_procurement.py",  "Demo data: 60 synthetic purchase orders, receipts and invoices"),
-    ("src/call_center_sim.py",       "Demo data: simulate a week of requests through both paths"),
+    ("src/call_center_sim.py",       "Demo data: simulate a week of requests through phone, form and mixed"),
 ]
 
 

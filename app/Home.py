@@ -6,13 +6,9 @@ from db import query, setup_page
 
 setup_page("Triage")
 
-st.markdown("# Hospital supply requests, without the phone call.")
-st.markdown(
-    "Nurses request supplies directly instead of phoning a supply call center. The database triages every "
-    "request the moment it's saved: it **routes** it by item type, **approves** it or sends it to a Buyer, "
-    "and **escalates** STAT requests from Dispatch to the Buyer to the On-Call Supply Chain Administrator "
-    "if nobody acts."
-)
+st.markdown("# Supply requests: the form for routine, the phone for STAT.")
+st.caption("Requests are routed, approved and escalated by rules in the database. Invoices are matched after unit "
+           "conversion, so 1 box and 100 each are the same thing.")
 
 # ---------- Live numbers, straight from the database ----------
 stats = query(
@@ -33,38 +29,36 @@ k4.metric("Escalation pages sent", int(stats.pages))
 # ---------- Module tiles ----------
 st.markdown("### Modules")
 TILES = [
-    ("Request supplies", "Nurse or call-center agent submits a STAT, Emergency or Regular request.",
+    ("Request supplies", "Nurse or call-center agent asks for supplies.",
      "pages/1_Request_supplies.py", ":material/add_shopping_cart:"),
-    ("Supply board", "Dispatch, Buyer and On-Call work their queue. Buttons follow database rules.",
+    ("Supply board", "Dispatch, Buyer and On-Call work their queue.",
      "pages/2_Supply_board.py", ":material/view_kanban:"),
-    ("Invoice match", "Three-way match after unit conversion, so 1 BX and 100 EA match. AP Clerk works exceptions.",
+    ("Invoice match", "AP Clerk works invoice exceptions.",
      "pages/3_Invoice_match.py", ":material/receipt_long:"),
-    ("Dashboard", "False exceptions avoided, ERP retries without duplicates, STAT audit by unit.",
+    ("Dashboard", "The results, in numbers.",
      "pages/4_Dashboard.py", ":material/monitoring:"),
 ]
 for column, (name, blurb, page, icon) in zip(st.columns(4), TILES):
-    with column.container(border=True, height=190):
-        st.markdown(f'<div class="tri-tile"><h4>{name}</h4><p>{blurb}</p></div>', unsafe_allow_html=True)
+    with column.container(border=True):
+        st.markdown(f'<div class="tri-tile"><div class="tri-tile-title">{name}</div><p>{blurb}</p></div>',
+                    unsafe_allow_html=True)
         st.page_link(page, label=f"Open {name.lower()}", icon=icon)
 
 st.page_link("pages/5_Documentation.py", label="Documentation: requirements, design, testing, deployment, roadmap",
              icon=":material/description:")
 
-# ---------- Guided tour ----------
-st.markdown("### Try it in 2 minutes")
-st.markdown(
-    """
-1. In the sidebar, choose **Nurse**. Open **Request supplies**, pick an item, choose **STAT** and submit.
-   The receipt shows how the database routed it and who was paged.
-2. Switch the sidebar to **Dispatch** and open **Supply board**. Your STAT request is at the top.
-   Press **Acknowledge**, then **Delivered**.
-3. Or leave a STAT request alone: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
-   Watch **Latest pages** on the Supply board.
-4. Try the same request as a **Call-Center Agent** to see the "on behalf of" path that direct requests replace.
-5. Switch to **AP Clerk** and open **Invoice match**. Try **Approve payment** without a reason (refused), then with one.
-6. Open **Dashboard**: false exceptions avoided, ERP retries without duplicates, and the simulated path comparison.
-"""
-)
+# ---------- Guided tour, one click away ----------
+with st.expander("Try it in 2 minutes", icon=":material/play_circle:"):
+    st.markdown("""
+1. Sidebar → **Nurse** → **Request supplies**: pick an item, choose **STAT**, give a reason, submit.
+   The receipt shows how it was routed and who was paged.
+2. **Dispatch** → **Supply board**: your STAT is at the top. **Acknowledge**, then **Delivered**.
+3. Or leave a STAT alone: after 5 minutes the Buyer is paged, after 15 the On-Call Admin.
+4. **Call-Center Agent**: the phone path, kept for STAT when the nurse's hands are full.
+5. **Buyer**: judge a STAT as **STAT justified** or **Not STAT-worthy** (needs a note).
+6. **AP Clerk** → **Invoice match**: **Approve payment** without a reason is refused.
+7. **Dashboard**: false exceptions avoided, ERP retries, the STAT audit, and phone vs form vs mixed.
+""")
 
 st.caption("Open-source reference build and simulation, not a product in use at any hospital. Targets and limits "
            "are design choices, not hospital standards.")

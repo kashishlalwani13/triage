@@ -13,18 +13,20 @@ and every action is recorded with it. All data except FDA device details is simu
 | **Request supplies** | Nurse, Call-Center Agent | Submit a request and watch your unit's requests update live |
 | **Supply board** | Dispatch, Buyer, On-Call Admin | Your work queue, with the actions you're allowed to take |
 | **Invoice match** | AP Clerk (anyone can view) | Three-way match results and the exceptions to approve, hold or reject |
-| **Dashboard** | Anyone | Invoice control, ERP integration health, requests and the STAT audit, and a simulated direct vs call-center comparison |
+| **Dashboard** | Anyone | Invoice control, ERP integration health, requests and the STAT audit, and a simulated comparison of phone, form and mixed |
 | **Documentation** | Anyone | This documentation |
 
 ## As a Nurse: submit a request
 
 1. Sidebar → **Nurse**. Open **Request supplies**.
-2. Choose your **unit** and type your name.
+2. Choose your **unit** and type your name (both are remembered for your next request).
 3. **Search** for an item (for example *glove*, *syringe*, or a manufacturer). Items on your unit's par list come
    first and are marked "on your par list".
 4. Enter a **quantity** and choose the **unit of measure**. Only the sizes the item really comes in are listed,
    each showing how many "each" it holds (from FDA packaging data).
-5. Choose the **request type**:
+5. Tap **how urgent** it is. Nothing is preselected: a preselected STAT would quietly create STAT overuse, and a
+   preselected Regular could send a real emergency out as Regular. Submit waits for your choice. The panel below
+   takes the urgency's color:
    - **STAT**: a patient is affected and needs it now. Skips approval and pages someone straight away.
    - **Emergency Replenishment**: the unit missed its normal restock and needs it before the next one.
    - **Regular**: a normal request. Over $1,000, a Buyer must approve it.
@@ -52,7 +54,8 @@ If your unit already has an **open** request for the same item, size and type fr
 ## As a Call-Center Agent: the old path
 
 Sidebar → **Call-Center Agent**. The same form appears in **call-center mode**: you enter the request *on behalf
-of* the nurse who phoned. It's recorded as the call-center path, so the two paths can be compared.
+of* the nurse who phoned. It's recorded as the call-center path. The phone stays the right path for STAT when a
+nurse's hands are full; routine requests are better through the form.
 
 ## As Dispatch, Buyer or On-Call Admin: work the board
 
@@ -114,10 +117,10 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
   escalation pages by level, and the **STAT audit by unit**: how many of each unit's STATs were reviewed and how many
   weren't STAT-worthy. Flagged above 25% (from 5 reviews); before that, a STAT share over 20% (from 20 requests)
   says "review more".
-- **Direct vs call center (simulated)**: one synthetic week of requests sent through both paths: minutes from
-  need to ERP, target met, and item, unit and quantity errors. The phone queue and error rates are assumptions in
-  `config/settings.yaml`; the direct path's system time is measured from this system. A simulation, not a
-  measurement.
+- **Phone vs form (simulated)**: one synthetic week of requests sent through three paths: phone only, form only,
+  and mixed (STAT by phone, the rest by form, the recommended one). Cards show the calls agents take, how fast a STAT
+  reaches the ERP and how often an item or unit is entered wrongly. The phone queue and error rates are assumptions
+  in `config/settings.yaml`; the form's system time is measured from this system. A simulation, not a measurement.
 
 ## Guided demo (2 minutes)
 
@@ -134,7 +137,7 @@ Four tabs. Every number comes from a saved query in `sql/checks/`, so it can be 
 8. Back on your receipt, watch **ERP order** change from Queued to an order number.
 9. **AP Clerk** → Invoice match. Try **Approve payment** without a reason (refused), then with one. Open
    **Matched after conversion** to see what unit conversion saved.
-10. **Dashboard** → **Invoice control** for false exceptions avoided, then **Direct vs call center (simulated)**.
+10. **Dashboard** → **Invoice control** for false exceptions avoided, then **Phone vs form (simulated)**.
 
 ## Good to know
 

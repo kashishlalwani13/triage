@@ -50,7 +50,7 @@ integration:
 matching:
   price_tolerance_share: 0.02   # invoice price per each may differ from the PO by up to 2%
 
-call_center_sim:   # src/call_center_sim.py: the same week of requests through both paths. ASSUMPTIONS, not measurements.
+call_center_sim:   # src/call_center_sim.py: the same week of requests through phone, form and mixed. ASSUMPTIONS, not measurements.
   seed: 11
   days: 7
   requests_per_day: 120
@@ -63,8 +63,8 @@ call_center_sim:   # src/call_center_sim.py: the same week of requests through b
   error_rates:                    # share of requests entered wrongly
     wrong_item: 0.02              # phone only: the direct form picks from the catalog
     wrong_uom: 0.03               # phone only: the direct form offers only the item's real units
-    wrong_quantity: 0.01          # both paths: anyone can mistype a number
-  fulfil_min:                     # minutes from "in the system" to delivered, same draw for both paths
+    wrong_quantity: 0.01          # every path: anyone can mistype a number
+  fulfil_min:                     # minutes from "in the system" to delivered, same draw on every path
     stat: [5, 25]
     emergency_replenishment: [30, 110]
     regular: [60, 1300]

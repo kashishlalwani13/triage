@@ -11,7 +11,7 @@ import psycopg
 import streamlit as st
 
 from db import execute, query, setup_page
-from ui import label, minutes, pill
+from ui import details, label, minutes, pill
 
 BUTTONS = {
     "ACKNOWLEDGE": "Acknowledge",
@@ -97,7 +97,7 @@ def board() -> None:
                                            ("Pages, last 24 h", kpi.pages_24h)]):
         tile.metric(name, int(value))
 
-    st.subheader(f"Your queue · {len(queue)}")
+    st.markdown(f"### Your queue · {len(queue)}")
     if queue.empty:
         st.info("No requests are waiting for your role.", icon=":material/inbox:")
 
@@ -118,15 +118,20 @@ def board() -> None:
             if pd.notna(r.stat_reason):   # pandas gives NaN (which counts as true) for a missing value
                 note = f" · “{html.escape(r.stat_reason_note)}”" if pd.notna(r.stat_reason_note) else ""
                 st.markdown(f"**Why STAT:** {label(r.stat_reason)}{note}")
-            if "STAT_NOT_JUSTIFIED" in r.actions:   # the Buyer's verdict; "not STAT-worthy" needs a reason
-                st.text_input("Review note (required for Not STAT-worthy)", key=f"review-note-{r.request_id}",
-                              max_chars=200, placeholder="e.g. routine restock; Emergency Replenishment fits")
             with st.container(horizontal=True):   # buttons sit side by side at their natural width
                 for action in r.actions.split(","):
-                    st.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",
-                              on_click=do_action, args=(int(r.request_id), action))
+                    if action == "STAT_NOT_JUSTIFIED":
+                        # Needs a note, so it opens a small pop-up with the note box instead of acting at once.
+                        with st.popover(BUTTONS[action], icon=ICONS[action]):
+                            st.text_input("Why wasn't it STAT-worthy?", key=f"review-note-{r.request_id}",
+                                          max_chars=200, placeholder="e.g. routine restock; Emergency Replenishment fits")
+                            st.button("Record verdict", key=f"{action}-{r.request_id}", type="primary",
+                                      on_click=do_action, args=(int(r.request_id), action))
+                    else:
+                        st.button(BUTTONS[action], icon=ICONS[action], key=f"{action}-{r.request_id}",
+                                  on_click=do_action, args=(int(r.request_id), action))
 
-    st.subheader("Latest pages")
+    st.markdown("### Latest pages")
     pages = query(
         """
         select to_char(p.paged_at at time zone setting('business_hours.time_zone'), 'Mon DD HH24:MI') as "when",
@@ -136,8 +141,13 @@ def board() -> None:
     )
     pages["paged"] = pages["paged"].map(label)
     st.dataframe(pages, hide_index=True, width="stretch")
-    st.caption("Updates every 5 seconds. Times are the hospital's local time. Pages are sent by a schedule inside "
-               "the database (pg_cron, every 10 seconds), so escalation runs even when nobody has the app open.")
+    details("Updates every 5 seconds; times are the hospital's local time.\n\n"
+            "**Escalation (STAT only):** not acknowledged by Dispatch in 5 minutes → the Buyer is paged. Not resolved "
+            "in 15 minutes → the On-Call Supply Chain Administrator is paged. After hours, STAT goes straight to "
+            "On-Call. A schedule inside the database (pg_cron, every 10 seconds) sends the pages, so escalation runs "
+            "even when nobody has the app open.\n\n"
+            "**Buttons** come from rules in the database; pressing one checks the rule again. A Buyer judges every "
+            "STAT afterwards: justified, or not STAT-worthy with a note.")
 
 
 board()

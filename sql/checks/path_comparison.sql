@@ -1,5 +1,6 @@
--- Direct vs call-center path, from the simulation (src/call_center_sim.py). SYNTHETIC: phone-side timings and
--- error rates are assumptions in config/settings.yaml. The dashboard's path comparison comes from this query.
+-- The three paths by request type, from the simulation (src/call_center_sim.py): all direct, all by phone, and
+-- mixed (phone for STAT, form for the rest). SYNTHETIC: phone-side timings and error rates are assumptions in
+-- config/settings.yaml. The dashboard's "by request type" table comes from this query.
 
 select request_type,
        path,
@@ -12,4 +13,5 @@ select request_type,
        round(100.0 * count(*) filter (where entry_error is not null) / count(*), 1)     as any_error_pct
 from call_center_sim_results
 group by request_type, path
-order by case request_type when 'STAT' then 1 when 'EMERGENCY_REPLENISHMENT' then 2 else 3 end, path desc;
+order by case request_type when 'STAT' then 1 when 'EMERGENCY_REPLENISHMENT' then 2 else 3 end,
+         case path when 'CALL_CENTER' then 1 when 'MIXED' then 2 else 3 end;

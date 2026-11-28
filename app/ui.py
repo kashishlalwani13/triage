@@ -10,7 +10,7 @@ import streamlit as st
 
 PALETTE = {
     "cream": "#fcf1ee",
-    "card": "#fffaf7",
+    "card": "#ffffff",   # pure white, so cards stand out from the cream page
     "chip": "#f6e3e1",
     "blush": "#f1d5d5",
     "line": "#e8cdbd",
@@ -60,12 +60,13 @@ LABELS = {
     "PRICE_VAR": "Price variance", "QTY_OVER_RECEIPT": "Billed over receipt", "DUP_INVOICE": "Duplicate invoice",
     "NO_RECEIPT": "No receipt", "UOM_NO_CONVERSION": "Unit not convertible", "UOM_CONVERTED": "Matched after conversion",
     "MATCHED": "Matched", "ON_CALL_ADMIN": "On-Call Admin", "AP_CLERK": "AP Clerk", "SYSTEM": "System",
-    "CALL_CENTER": "Call center", "CALL_CENTER_AGENT": "Call-Center Agent",
+    "CALL_CENTER_AGENT": "Call-Center Agent",
     # STAT audit: the nurse's reason and the Buyer's verdict.
     "PATIENT_WAITING": "Patient waiting now", "PROCEDURE_STARTING": "Procedure about to start",
     "CODE_OR_RAPID_RESPONSE": "Code or rapid response", "OTHER": "Other", "NOT_RECORDED": "Not recorded",
     "STAT_JUSTIFIED": "STAT justified", "STAT_NOT_JUSTIFIED": "Not STAT-worthy", "POST_REVIEW": "Reviewed",
     "REVIEW": "Review", "OK": "OK", "HIGH_SHARE": "High share: review more", "TOO_FEW": "Too few reviews",
+    "MIXED": "Mixed", "DIRECT": "Form", "CALL_CENTER": "Phone (call center)",
 }
 
 
@@ -126,9 +127,34 @@ div[class*="st-key-card-EMERGENCY_REPLENISHMENT"] {{ border-left: 6px solid {P["
 div[class*="st-key-card-REGULAR"] {{ border-left: 6px solid {P["line"]} !important; }}
 div[class*="st-key-card-"] {{ background: {P["card"]}; border-radius: 0.8rem; }}
 
-/* Module tiles on the home page. */
-.tri-tile h4 {{ margin: 0 0 0.2rem 0; }}
-.tri-tile p {{ color: {P["muted"]}; font-size: 0.88rem; margin: 0; }}
+/* Color-coded panels: a container with key "type-STAT-..." (or EMERGENCY_REPLENISHMENT / REGULAR) is tinted by
+   request type, so urgency reads at a glance. Path cards on the dashboard use "path-...". */
+div[class*="st-key-type-STAT"] {{ background: {P["blush"]}; border-left: 6px solid {P["burgundy"]};
+  border-radius: 0.8rem; padding: 0.9rem 1.1rem; }}
+div[class*="st-key-type-EMERGENCY_REPLENISHMENT"] {{ background: {P["gold_soft"]}; border-left: 6px solid {P["gold"]};
+  border-radius: 0.8rem; padding: 0.9rem 1.1rem; }}
+div[class*="st-key-type-REGULAR"] {{ background: {P["card"]}; border-left: 6px solid {P["line"]};
+  border-radius: 0.8rem; padding: 0.9rem 1.1rem; }}
+div[class*="st-key-path-"] {{ background: {P["card"]}; border: 1px solid {P["line"]}; border-radius: 0.8rem;
+  padding: 0.9rem 1.1rem; }}
+div[class*="st-key-path-MIXED"] {{ border: 2px solid {P["leaf"]}; background: {P["leaf_soft"]}; }}
+
+/* Section headings: smaller and calmer than Streamlit's defaults. */
+div[data-testid="stMarkdownContainer"] h3 {{ font-size: 1.15rem; margin-top: 0.8rem; }}
+
+/* Expanders ("How this works") look like quiet links until opened. */
+div[data-testid="stExpander"] details {{ border: 1px solid {P["line"]}; border-radius: 0.6rem; background: transparent; }}
+div[data-testid="stExpander"] summary p {{ font-size: 0.85rem; color: {P["muted"]}; }}
+
+/* The request form sits in one white card, so it reads as a form and not as part of the page. */
+div[class*="st-key-form-card"] {{ background: {P["card"]}; border: 1px solid {P["line"]}; border-radius: 1rem;
+  padding: 1.3rem 1.5rem; box-shadow: 0 1px 4px rgba(42, 20, 24, 0.06); }}
+
+/* Module tiles on the home page. A plain title (not a heading, which gets a link icon) and a fixed-height blurb,
+   so the four "Open" links line up. */
+.tri-tile-title {{ font-size: 1.2rem; font-weight: 700; color: {P["ink"]}; margin: 0 0 0.35rem 0; }}
+.tri-tile p {{ color: {P["muted"]}; font-size: 0.88rem; margin: 0; min-height: 2.8em; line-height: 1.4; }}
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.tri-tile) {{ box-shadow: 0 1px 4px rgba(42, 20, 24, 0.06); }}
 </style>
 """
 
@@ -151,6 +177,12 @@ def header(title: str, role_label: str, note: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def details(body: str, title: str = "How this works") -> None:
+    """Explanations stay one click away instead of filling the screen."""
+    with st.expander(title, icon=":material/info:"):
+        st.markdown(body)
 
 
 def pill(code) -> str:
