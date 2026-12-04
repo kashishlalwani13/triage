@@ -27,6 +27,7 @@ demo only after it's tested.
 
 | Piece | What it would deliver |
 | --- | --- |
+| Package-level matching | Auto-pass a converted invoice line only when it maps to a specific package DI from GUDID, ideally scanned at receiving. Lines without one go to review. This catches a supplier shrinking the pack size at the same box price, which item-level conversion misses. Suggested by a reader. |
 | Credit notes | Over-billed and price-variance invoices released automatically when the supplier's credit note arrives |
 | Error-queue screen | Retry or resolve integration errors from the app instead of SQL |
 | Packaging lookup | Any medical device's FDA packaging shown as a conversion chart (case, box, each) |
@@ -45,3 +46,4 @@ demo only after it's tested.
 | The ERP is a mock function in the same database | A real ERP's API, which must honor the idempotency key (or be reconciled after the fact) |
 | Purchasing documents are synthetic, one line per PO | Real POs, receipts and invoices from the ERP and suppliers |
 | The phone vs form comparison is a simulation with assumed queue and error rates | Measure the mixed setup in a pilot unit before and after |
+| Conversions are keyed on item + unit, not the package DI. If the receipt and the invoice both count boxes, a pack-size change passes as a clean converted match. | Match on the package DI (GS1 barcode scanned at receiving), and route lines with no DI to review. |
